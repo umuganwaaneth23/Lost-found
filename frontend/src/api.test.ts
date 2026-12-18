@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiRequest, ApiError } from "./api";
+import { apiRequest } from "./api";
 
 describe("API client", () => {
   afterEach(() => {
@@ -37,7 +37,7 @@ describe("API client", () => {
     await expect(apiRequest("/auth/login", {
       method: "POST",
       body: { email: "bad@example.com", password: "wrong" },
-    })).rejects.toMatchObject<ApiError>({
+    })).rejects.toMatchObject({
       name: "ApiError",
       message: "Invalid email or password.",
       status: 401,

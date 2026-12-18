@@ -1,12 +1,13 @@
 # Deploy ClaimBack with Neon
 
-The Render Blueprint is `backend/render.yaml`. It deploys the Node.js/Express
-API and builds the separate Vite frontend. Neon hosts PostgreSQL; Render does
-not create or alter the database.
+ClaimBack uses an Express API, a separate Vite frontend, and a PostgreSQL
+database hosted by Neon. Deploy both app folders to a Node.js host with Node 22
+or later. This project does not require Docker or a platform-specific manifest.
 
 > **Credential warning:** A Neon password has been pasted into chat. Rotate it
 > before use. Store the new pooled and direct URLs only in `backend/.env` and
-> Render environment settings. Do not paste or commit them.
+> your hosting provider's private environment settings. Do not paste or commit
+> them.
 
 ## Local setup
 
@@ -17,7 +18,7 @@ not create or alter the database.
 
    ```powershell
    npm --prefix backend ci
-   npm --prefix frontend ci
+   npm --prefix frontend ci --include=dev
    npm --prefix backend run db:validate
    npm --prefix frontend test
    npm --prefix frontend run build
@@ -25,10 +26,10 @@ not create or alter the database.
    npm --prefix backend run build
    ```
 
-5. To run locally, start the API with `npm start --prefix backend` and start
-   Vite with `npm run dev --prefix frontend`. Vite proxies `/backend` to Express.
-   The production Express server serves the built frontend and Swagger UI from
-   one origin.
+5. To run locally, start the API with `npm --prefix backend start` and the
+   frontend with `npm --prefix frontend run dev` in separate terminals. Vite
+   proxies `/backend` to Express. In production, Express serves the built
+   frontend and Swagger UI from one origin.
 
 ## Apply the database schema
 
@@ -36,25 +37,31 @@ The Neon database already contains data. First create and verify a restorable
 backup and inspect the existing schema. Then from `backend`, run:
 
 ```powershell
-npm run db:push
+npm --prefix backend run db:push
 ```
 
 This changes database structure. Do not use `--accept-data-loss` or
 `--force-reset`; stop if Prisma reports a destructive or unexpected change.
 No database schema push or record migration is run automatically.
 
-## Deploy on Render
+## Deploy to a Node.js host
 
-1. Push the `backend` and `frontend` folders to the connected Git repository.
-2. Create a Blueprint and set its file path to `backend/render.yaml`.
-3. Add the rotated Neon pooled URL as `DATABASE_URL` and direct URL as
-   `DIRECT_URL` in the Render service's secret environment variables.
-4. Set `CORS_ORIGIN` only if a separately hosted frontend needs cross-origin
-   API access. Deploy. The build compiles the frontend and backend; Express
-   serves the UI, Swagger UI, and API from the same origin.
-5. After the reviewed schema is applied, verify `/backend/api.php/health`,
-   `/documentation/swagger.html`, login, and role-based pages.
+1. Connect the repository and choose Node 22 or later as the runtime.
+2. Set the build command to:
 
-The Swagger UI URL is
-`https://<your-service-name>.onrender.com/documentation/swagger.html`.
-The app's frontend is at the service root.
+   ```text
+   npm --prefix backend ci && npm --prefix frontend ci --include=dev && npm --prefix frontend run build && npm --prefix backend run build
+   ```
+
+3. Set the start command to `npm --prefix backend start` and health check to
+   `/backend/api.php/health`.
+4. Configure rotated `DATABASE_URL` and `DIRECT_URL`, a strong `APP_SECRET`,
+   and `NODE_ENV=production` in the host's private environment settings.
+   Configure Cloudinary values there if hosted image storage is needed.
+5. Set `CORS_ORIGIN` only if hosting the frontend on a separate domain. For a
+   same-origin deployment, the default relative API URL is sufficient.
+6. After reviewing and safely applying the Prisma schema, verify `/`,
+   `/backend/api.php/health`, and `/documentation/swagger.html`.
+
+The site is served from the service root. Swagger UI is available at
+`https://<your-service-host>/documentation/swagger.html`.

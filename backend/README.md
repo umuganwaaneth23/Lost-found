@@ -21,38 +21,31 @@ From the repository root:
 
 ```powershell
 Copy-Item backend\.env.example backend\.env
-Set-Location backend
-npm ci
-npm run db:validate
-npm test
-npm run build
-npm start
+npm --prefix backend ci
+npm --prefix frontend ci
+npm --prefix backend run db:validate
+npm --prefix frontend test
+npm --prefix frontend run build
+npm --prefix backend test
+npm --prefix backend run build
+npm --prefix backend start
 ```
 
 Set `DATABASE_URL` to Neon's pooled URL, `DIRECT_URL` to its direct URL, and
 `APP_SECRET` to a private random value in `backend/.env`. The actual `.env` is
 ignored by Git. Never paste database credentials into chat or commit them.
 
-The API is available at `http://localhost:3000/backend/api.php`; health is at
-`http://localhost:3000/backend/api.php/health`; Swagger UI is at
-`http://localhost:3000/documentation/swagger.html`.
+The production-built website is available at `http://localhost:4000`; the API is at
+`http://localhost:4000/backend/api.php`; health is at
+`http://localhost:4000/backend/api.php/health`; Swagger UI is at
+`http://localhost:4000/documentation/swagger.html`.
+
+For frontend development, run `npm --prefix frontend run dev` in another
+terminal and open `http://localhost:5173`.
 
 Only run `npm run db:push` after backing up the database and reviewing the
 Prisma changes. The command modifies database schema and is not run at startup.
 
-For Docker Compose with a new local database, copy
-`.env.docker.example` to `.env.docker`, edit its placeholder passwords, then
-run from the `backend` directory:
-
-```powershell
-docker compose --env-file .env.docker up -d db
-docker compose --env-file .env.docker run --rm app npm run db:push
-docker compose --env-file .env.docker up -d app
-```
-
 ## Deploy
 
-The Render Blueprint is `backend/render.yaml`; the deployment guide is
-[`deploy.md`](./deploy.md). In Render, select that Blueprint file path. Set
-`DATABASE_URL` and `DIRECT_URL` as Render secrets. The service-only Blueprint
-does not create or alter a database.
+See [`deploy.md`](./deploy.md) for provider-neutral Node.js deployment steps.

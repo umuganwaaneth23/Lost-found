@@ -185,7 +185,6 @@ export default function App() {
   }, [role]);
 
   function signOut() {
-    if (session) void apiRequest("/auth/logout", { method: "POST", token: session.token }).catch(() => undefined);
     sessionStorage.removeItem("claimback-session");
     setSession(null);
     setWorkspace(emptyWorkspace);
@@ -280,37 +279,73 @@ export default function App() {
 
   if (!session || !role) {
     return (
-      <main className="auth-page">
-        <section className="auth-aside">
-          <a className="brand brand-light" href="/"><span className="brand-mark"><Search size={20} /></span>ClaimBack</a>
-          <div className="auth-pitch">
-            <span className="eyebrow">LOST SOMETHING? FOUND SOMETHING?</span>
-            <h1>Good things find their way back.</h1>
-            <p>A thoughtful community space to report belongings, discover possible matches, and reunite people with what matters.</p>
-            <div className="trust-line"><Shield size={16} /> Private, trusted, community-powered</div>
+      <div className="landing-page">
+        <header className="landing-nav">
+          <a className="brand" href="#home"><span className="brand-mark"><Search size={20} /></span>ClaimBack</a>
+          <nav aria-label="Main navigation">
+            <a href="#how-it-works">How it works</a>
+            <a href="#community">Our community</a>
+            <a href="#questions">Questions</a>
+          </nav>
+          <div className="landing-nav-actions">
+            <a className="nav-signin" href="#login-form">Sign in</a>
+            <button className="button button-primary" onClick={() => { setMode("register"); document.getElementById("login-form")?.scrollIntoView({ behavior: "smooth" }); }}>Get started<ArrowUpRight size={15} /></button>
           </div>
-          <div className="aside-footer">A little help goes a long way.</div>
-        </section>
-        <section className="auth-main">
-          <form className="auth-card" onSubmit={handleAuth}>
-            <span className="eyebrow">{mode === "login" ? "WELCOME BACK" : "JOIN THE COMMUNITY"}</span>
-            <h2>{mode === "login" ? "Sign in to ClaimBack" : "Create your account"}</h2>
-            <p className="muted">{mode === "login" ? "Continue helping lost items find their owners." : "Create a free account to report and track items."}</p>
-            {mode === "register" && <>
-              <label>Full name<input name="full_name" autoComplete="name" required /></label>
-              <label>Phone number<input name="phone" type="tel" autoComplete="tel" required /></label>
-              <label>I am joining as<select name="role" defaultValue="NORMAL_USER"><option value="NORMAL_USER">Community member</option><option value="FINDER">Finder</option></select></label>
-            </>}
-            <label>Email address<input name="email" type="email" autoComplete="email" required /></label>
-            <label>Password<input name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={8} required /></label>
-            {error && <div className="alert alert-error"><AlertCircle size={16} />{error}</div>}
-            {notice && <div className="alert alert-success"><CheckCircle2 size={16} />{notice}</div>}
-            <button className="button button-primary full-width" type="submit" disabled={busy}>{busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}<ArrowUpRight size={17} /></button>
-            <p className="switch-mode">{mode === "login" ? "New to ClaimBack?" : "Already have an account?"} <button type="button" className="text-button" onClick={() => { setError(""); setNotice(""); setMode(mode === "login" ? "register" : "login"); }}>{mode === "login" ? "Create an account" : "Sign in"}</button></p>
-            <a className="docs-link" href="/documentation/swagger.html" target="_blank" rel="noreferrer">Developer API documentation <ArrowUpRight size={14} /></a>
-          </form>
-        </section>
-      </main>
+        </header>
+        <main>
+          <section className="landing-hero" id="home">
+            <div className="hero-copy">
+              <span className="eyebrow">LOST SOMETHING? FOUND SOMETHING?</span>
+              <h1>Good things find their way <em>back.</em></h1>
+              <p>One simple place to report lost belongings, share what you’ve found, and help your community bring them home.</p>
+              <div className="hero-actions">
+                <a className="button button-primary" href="#login-form">Report an item<ArrowUpRight size={16} /></a>
+                <a className="hero-secondary" href="#how-it-works">See how it works<ArrowUpRight size={15} /></a>
+              </div>
+              <div className="hero-trust"><span><CheckCircle2 size={15} /> Free to use</span><span><Shield size={15} /> Community-first</span></div>
+              <div className="hero-note"><div className="hero-note-icon"><Package size={19} /></div><div><strong>Every item has a way home.</strong><span>Let’s help it get there.</span></div><div className="hero-note-check"><Check size={16} /></div></div>
+            </div>
+            <div className="home-auth-panel" id="login-form">
+              <div className="auth-card">
+                <span className="eyebrow">{mode === "login" ? "WELCOME BACK" : "JOIN THE COMMUNITY"}</span>
+                <h2>{mode === "login" ? "Sign in to ClaimBack" : "Create your account"}</h2>
+                <p className="muted">{mode === "login" ? "Pick up where you left off." : "It only takes a moment to get started."}</p>
+                <form onSubmit={handleAuth}>
+                  {mode === "register" && <>
+                    <label>Full name<input name="full_name" autoComplete="name" required /></label>
+                    <label>Phone number<input name="phone" type="tel" autoComplete="tel" required /></label>
+                    <label>I am joining as<select name="role" defaultValue="NORMAL_USER"><option value="NORMAL_USER">Community member</option><option value="FINDER">Finder</option></select></label>
+                  </>}
+                  <label>Email address<input name="email" type="email" autoComplete="email" placeholder="you@example.com" required /></label>
+                  <label>Password<input name="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} minLength={8} required /></label>
+                  {error && <div className="alert alert-error"><AlertCircle size={16} />{error}</div>}
+                  {notice && <div className="alert alert-success"><CheckCircle2 size={16} />{notice}</div>}
+                  <button className="button button-primary full-width" type="submit" disabled={busy}>{busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}<ArrowUpRight size={17} /></button>
+                </form>
+                <p className="switch-mode">{mode === "login" ? "New to ClaimBack?" : "Already have an account?"} <button type="button" className="text-button" onClick={() => { setError(""); setNotice(""); setMode(mode === "login" ? "register" : "login"); }}>{mode === "login" ? "Create an account" : "Sign in"}</button></p>
+                <div className="auth-card-note"><Shield size={14} /> Your account details stay private.</div>
+              </div>
+            </div>
+          </section>
+          <section className="landing-section steps-section" id="how-it-works">
+            <div className="landing-section-heading"><span className="eyebrow">A FEW SIMPLE STEPS</span><h2>Small actions. Meaningful reunions.</h2><p>Getting a lost item back shouldn’t be complicated. We make it easier for everyone.</p></div>
+            <div className="steps-grid">
+              <article className="step-card"><div className="step-icon"><ClipboardList size={21} /></div><span className="step-number">01</span><h3>Share the details</h3><p>Post a clear report about what was lost or found and where it happened.</p></article>
+              <article className="step-card"><div className="step-icon"><Search size={21} /></div><span className="step-number">02</span><h3>Discover a match</h3><p>We look for similar reports and notify the people who may be connected.</p></article>
+              <article className="step-card"><div className="step-icon"><CheckCircle2 size={21} /></div><span className="step-number">03</span><h3>Bring it back</h3><p>Confirm the details and coordinate a safe return with your community.</p></article>
+            </div>
+          </section>
+          <section className="landing-section community-section" id="community">
+            <div className="community-art"><div className="community-art-circle"><Package size={62} strokeWidth={1.2} /></div><span className="floating-badge badge-one"><MapPin size={14} /> Local reports</span><span className="floating-badge badge-two"><Check size={14} /> Reunited</span></div>
+            <div className="community-copy"><span className="eyebrow">MADE FOR PEOPLE, BY PEOPLE</span><h2>Good neighbors make all the difference.</h2><p>From a misplaced key to a much-loved backpack, the right information can turn a stressful day around. ClaimBack gives your community one welcoming place to help.</p><div className="community-points"><span><CheckCircle2 size={17} /> Clear, easy-to-follow reports</span><span><CheckCircle2 size={17} /> Useful match notifications</span><span><CheckCircle2 size={17} /> A helpful review process</span></div><a className="text-button community-link" href="#login-form">Be part of it<ArrowUpRight size={15} /></a></div>
+          </section>
+          <section className="landing-section questions-section" id="questions">
+            <div className="landing-section-heading"><span className="eyebrow">GOOD TO KNOW</span><h2>A few quick answers.</h2><p>Everything you need to get started with confidence.</p></div>
+            <div className="questions-grid"><article><strong>Is ClaimBack free?</strong><p>Yes. Community members can create an account and report items at no cost.</p></article><article><strong>Who can report an item?</strong><p>Anyone with an account can report a lost or found item. Finder accounts may need approval.</p></article><article><strong>How do I know if there’s a match?</strong><p>We’ll notify you when reports look similar so you can review the details.</p></article></div>
+          </section>
+        </main>
+        <footer className="landing-footer"><a className="brand" href="#home"><span className="brand-mark"><Search size={19} /></span>ClaimBack</a><p>A little help goes a long way.</p><div><a href="#how-it-works">How it works</a><a href="/documentation/swagger.html" target="_blank" rel="noreferrer">API documentation</a></div><span className="copyright">© {new Date().getFullYear()} ClaimBack</span></footer>
+      </div>
     );
   }
 
