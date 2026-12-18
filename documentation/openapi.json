@@ -7,8 +7,8 @@
   },
   "servers": [
     {
-      "url": "http://localhost/Lost-found/backend/api.php",
-      "description": "Local XAMPP server"
+      "url": "../backend/api.php",
+      "description": "API endpoint relative to the application root"
     }
   ],
   "tags": [

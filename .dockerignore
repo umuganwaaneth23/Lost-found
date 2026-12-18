@@ -1,0 +1,11 @@
+.git
+.github
+.env
+.env.*
+node_modules
+npm-debug.log*
+tests
+README.md
+deploy.md
+backend/uploads/*
+!backend/uploads/.gitkeep

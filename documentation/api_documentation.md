@@ -4,13 +4,13 @@
 
 Open:
 
-`http://localhost/Lost-found/documentation/swagger.html`
+`http://localhost:3000/documentation/swagger.html`
 
 OpenAPI JSON:
 
-`http://localhost/Lost-found/documentation/openapi.json`
+`http://localhost:3000/documentation/openapi.json`
 
-Base URL: `/Lost-found/backend/api.php`
+Local API base URL: `http://localhost:3000/backend/api.php`
 
 Protected endpoints require `Authorization: Bearer <token>`. In Swagger UI's **Authorize** dialog, paste the token only; Swagger adds the `Bearer` prefix automatically.
 

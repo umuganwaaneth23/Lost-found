@@ -1,11 +1,19 @@
-$baseUrl = 'http://127.0.0.1:8080/backend/api.php'
+param(
+    [string]$BaseUrl = 'http://127.0.0.1:8080/backend/api.php',
+    [string]$AdminEmail = $env:ADMIN_EMAIL,
+    [string]$AdminPassword = $env:ADMIN_PASSWORD
+)
 
-$health = Invoke-RestMethod -Method Get -Uri "$baseUrl/health"
+if ([string]::IsNullOrWhiteSpace($AdminEmail)) { $AdminEmail = 'admin@claimback.local' }
+if ([string]::IsNullOrWhiteSpace($AdminPassword)) { $AdminPassword = 'AdminPass123' }
+
+$health = Invoke-RestMethod -Method Get -Uri "$BaseUrl/health"
 if (-not $health.success) { throw 'Health check failed' }
 
-$admin = Invoke-RestMethod -Method Post -Uri "$baseUrl/auth/login" -ContentType 'application/json' -Body '{"email":"admin@claimback.local","password":"AdminPass123"}'
+$loginBody = @{ email = $AdminEmail; password = $AdminPassword } | ConvertTo-Json -Compress
+$admin = Invoke-RestMethod -Method Post -Uri "$BaseUrl/auth/login" -ContentType 'application/json' -Body $loginBody
 $headers = @{ Authorization = "Bearer $($admin.data.token)" }
-$dashboard = Invoke-RestMethod -Method Get -Uri "$baseUrl/admin/dashboard" -Headers $headers
+$dashboard = Invoke-RestMethod -Method Get -Uri "$BaseUrl/admin/dashboard" -Headers $headers
 if (-not $dashboard.success) { throw 'Administrator dashboard failed' }
 
 Write-Output "Health: operational"

@@ -1,3 +1,6 @@
 .env
+.env.docker
+/node_modules/
+npm-debug.log*
 /backend/uploads/*
 !/backend/uploads/.gitkeep

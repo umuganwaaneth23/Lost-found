@@ -17,4 +17,5 @@ Lost documents and belongings are difficult to recover because reports are fragm
 - Normal Users report found items.
 
 ## Technology
-PHP 8, MySQL, PDO, JWT-style signed bearer tokens, Apache/XAMPP, Postman, and OpenAPI.
+Node.js 22+, Express, MySQL, signed bearer tokens, Docker Compose, Postman, and
+OpenAPI. An Ubuntu VPS can run the API and database in containers behind Nginx.
