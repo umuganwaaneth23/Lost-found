@@ -1,186 +1,125 @@
-# Deploy ClaimBack on Render
+# Deploy ClaimBack with Neon
 
-This guide deploys the Node.js API as a Render Web Service. You will need a
-GitHub account and a MySQL database that Render can reach.
+The Render Blueprint in `render.yaml` deploys the Node.js API only. Neon is the
+database provider; the Blueprint does not create or alter a database.
 
-> **Database requirement:** ClaimBack currently uses MySQL. Render's managed
-> relational database is PostgreSQL, which this application cannot use without
-> a database-driver and schema migration. Do not create a Render Postgres
-> database for this version. Use an external MySQL-compatible provider, or ask
-> for a PostgreSQL migration before continuing.
+> **Credential warning:** A Neon connection string was shared in chat. Rotate
+> that database password in Neon before using it, then update only your local
+> `.env` and Render environment variables. Never commit or paste the replacement
+> URL into chat.
 
-> **Free-plan limitations:** Render's free web service can spin down after
-> inactivity, causing a slow first request. Its filesystem is temporary, so
-> uploaded images are lost on restart or redeploy. Free services are intended
-> for testing, not production. A persistent disk for uploads requires a paid
-> web service. Check Render's [current free-plan limits](https://render.com/docs/free)
-> and [pricing](https://render.com/pricing).
+## 1. Protect the existing Neon data
 
-## 1. Push the project to GitHub
+The Neon database already contains data. This guide does not copy, reset, or
+push anything to that database. Before applying the Prisma schema, make a
+recoverable backup or create a Neon branch and confirm you can restore it.
 
-The Node.js migration is committed locally. This Render guide and its TLS
-settings may still be uncommitted. From PowerShell in the project folder, save
-those updates and push the `main` branch:
+The Prisma schema is [schema.prisma](./backend/prisma/schema.prisma). Review it
+against the existing Neon tables before applying changes. `prisma db push` can
+change database structure; if Prisma reports a data-loss warning or an
+unexpected change, cancel and get the schema reviewed. Do not use
+`--accept-data-loss` or `--force-reset`.
 
-```powershell
-Set-Location C:\xampp1\htdocs\Lost-found
-git status --short
-git add README.md deploy.md .env.example .env.docker.example src/db.js scripts/setup-database.js tests/node/app.test.js
-git commit -m "Prepare Render deployment"
-git push origin main
-```
+## 2. Configure Prisma locally
 
-If your current branch is not `main`, push that branch instead. Never add
-`.env` or `.env.docker` to Git; they contain credentials. Render will build
-from the pushed GitHub commit after you connect the repository.
+Copy `backend/.env.example` to `backend/.env`. Set:
 
-## 2. Create and prepare a MySQL database
+- `DATABASE_URL` to Neon's pooled URL (the host includes `-pooler`) for the API.
+- `DIRECT_URL` to Neon's direct, non-pooler URL for Prisma CLI commands. If not
+  set, Prisma uses `DATABASE_URL`.
+- `APP_SECRET` to a new, private random value.
 
-Render does not provide a managed MySQL database. Choose a MySQL-compatible
-database provider that:
-
-- allows connections from your Render service;
-- provides a hostname, port, database name, username, and password;
-- grants a database administrator permission to create `lost_found_db` and
-  its tables; and
-- supports MySQL TLS connections from your Render service.
-
-ClaimBack supports TLS with certificate verification. Set `DB_SSL=true`; if
-your provider supplies a custom CA certificate, also set `DB_SSL_CA` to that
-certificate. Do not disable certificate verification to work around connection
-errors.
-
-To initialize the schema and create the first administrator, use your computer
-to connect to the database. In PowerShell:
-
-```powershell
-Copy-Item .env.example .env
-notepad .env
-```
-
-Set the MySQL connection values in `.env`:
-
-```dotenv
-DB_HOST=your-mysql-host
-DB_PORT=3306
-DB_NAME=lost_found_db
-DB_USER=your-mysql-user
-DB_PASSWORD=your-mysql-password
-DB_SSL=true
-DB_SSL_CA=
-APP_SECRET=replace-with-a-long-random-secret
-APP_ENV=local
-ADMIN_EMAIL=your-admin-email
-ADMIN_PHONE=your-admin-phone
-ADMIN_PASSWORD=replace-with-a-strong-password
-```
-
-The database user used for initialization must be allowed to create the
-`lost_found_db` database. In the project folder, run:
+Keep `backend/.env` out of Git. Then run these commands from the project directory:
 
 ```powershell
 npm ci
-npm run db:init
-npm run admin:create
+npm run db:validate
+npm test
+npm run build
 ```
 
-If the database provider restricts incoming connections, follow its allowlist
-instructions for both your temporary setup connection and the Render service.
-Do not expose MySQL to all internet addresses. Keep `.env` private and do not
-commit it. The administrator credentials above are for initializing the
-account; save them securely.
-
-## 3. Create the Render Web Service
-
-1. Sign in at [Render](https://dashboard.render.com/).
-2. Select **New + → Web Service** and connect your GitHub account.
-3. Choose the `Lost-found` repository and the branch you pushed.
-4. Configure the service:
-
-   | Setting | Value |
-   | --- | --- |
-   | Name | `claimback-api` (or another available name) |
-   | Language/runtime | Node |
-   | Build command | `npm ci` |
-   | Start command | `npm start` |
-   | Health check path | `/backend/api.php/health` |
-
-5. Choose a plan. The Free plan is suitable for a demo, with the limitations
-   described above. Choose a paid plan if the service must stay warm or store
-   uploaded images on a Render disk.
-6. Select **Create Web Service** and wait for the first deploy to finish.
-
-The service binds to Render's `PORT` environment variable automatically.
-Do not set a fixed port in the Render dashboard.
-
-## 4. Set Render environment variables
-
-Open the service in the Render dashboard, then go to **Environment** and add:
-
-| Key | Value |
-| --- | --- |
-| `APP_ENV` | `production` |
-| `APP_SECRET` | A new, long, random secret; do not reuse a database password |
-| `DB_HOST` | Hostname supplied by your MySQL provider |
-| `DB_PORT` | Port supplied by your MySQL provider, usually `3306` |
-| `DB_NAME` | `lost_found_db` |
-| `DB_USER` | MySQL username |
-| `DB_PASSWORD` | MySQL password |
-| `DB_SSL` | `true` |
-| `DB_SSL_CA` | The CA certificate from your provider, if one is required; otherwise leave unset |
-
-Generate a signing secret locally with Node.js:
+After you have a backup and have reviewed the schema changes, you can apply the
+Prisma schema manually:
 
 ```powershell
-node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+npm run db:push
 ```
 
-Use the database provider's documented hostname and credentials. Do not put
-`MYSQL_ROOT_PASSWORD` or `APP_PORT` in Render; those are only for the optional
-Docker Compose setup. If you enter `DB_SSL_CA`, paste the provider's CA
-certificate into that value. Click **Save, rebuild, and deploy** after changing
-the variables.
+This command connects to Neon and changes its schema. It is intentionally not
+run automatically during startup or deployment.
 
-## 5. Keep uploaded images between deploys (paid service)
+## 3. Push the application to GitHub
 
-Without persistent storage, uploaded images disappear when Render restarts or
-redeploys the service. To preserve them:
+From PowerShell in the project folder:
 
-1. Upgrade the Web Service to a plan that supports persistent disks.
-2. In the service's **Disks** settings, add a disk mounted at `/var/data`.
-3. Add this environment variable:
+```powershell
+git status --short
+git add .env.example .env.docker.example .gitignore README.md deploy.md Dockerfile compose.yaml package.json package-lock.json prisma.config.ts backend frontend render.yaml documentation tests
+git status
+git commit -m "Use Prisma with Neon PostgreSQL"
+git push origin main
+```
 
-   | Key | Value |
-   | --- | --- |
-   | `UPLOAD_DIR` | `/var/data/uploads` |
+If your branch is not `main`, use its name in the push command. Do not stage
+`.env`, `.env.docker`, or database backups; they can contain credentials or
+personal data.
 
-4. Save and redeploy. The app creates the `uploads` directory if it does not
-   exist.
+## 4. Deploy the Render Blueprint
 
-See Render's [persistent disk guide](https://render.com/docs/disks). A free web
-service cannot use a persistent disk; for a free demo, assume uploaded images
-may be lost.
+1. Sign in to [Render](https://dashboard.render.com/).
+2. Select **New + → Blueprint**.
+3. Connect the GitHub repository and choose the branch containing `render.yaml`.
+4. Set `DATABASE_URL` to the rotated Neon pooled URL and `DIRECT_URL` to the
+   Neon direct URL in the Render environment settings. Both are secret values
+   and are intentionally not stored in `render.yaml`.
+5. Confirm the Blueprint deploy. It creates a free Node.js Web Service in the
+   Frankfurt region and generates `APP_SECRET`.
 
-## 6. Verify the deployment
+The service checks database connectivity at startup but does not apply schema
+changes. Complete the reviewed `db:push` step before using API operations that
+read or write application tables. Public registration remains disabled by
+default; after verifying the API, change `REGISTRATION_ENABLED` to `true` in
+Render's environment settings and redeploy.
 
-Render assigns the service a URL such as
-`https://claimback-api.onrender.com` and provides HTTPS automatically. Open:
+## 5. Verify through Swagger UI
 
-- Health: `https://<your-service-name>.onrender.com/backend/api.php/health`
+After deployment, Render provides a URL similar to
+`https://claimback-api.onrender.com`. Open:
+
 - Swagger UI: `https://<your-service-name>.onrender.com/documentation/swagger.html`
+- Health: `https://<your-service-name>.onrender.com/backend/api.php/health`
 
-The health response should say the API is operational and the database is
-connected. Log in with the administrator account you created, then use its
-token in Swagger's **Authorize** dialog.
+In Swagger UI:
 
-## 7. Deploy updates
+1. Run `GET /health`; it should return `200` and report `database: connected`.
+2. Run `POST /auth/login` with an existing test account.
+3. Copy only the returned token into **Authorize**; Swagger adds the `Bearer`
+   prefix.
+4. Try `GET /auth/profile` and, with an administrator account,
+   `GET /admin/dashboard`.
+5. To test creating a report, point a test service at a separate Neon branch,
+   sign in as a test `NORMAL_USER`, and use the example body for
+   `POST /user/found-items`. Verify the `201` response and the report with
+   `GET /user/found-items`, then remove it with
+   `DELETE /user/found-items/{id}`. Do not run write tests against production
+   records.
 
-After you push a change to the connected GitHub branch, Render automatically
-builds and deploys it. Check the service's **Events** and **Logs** pages if a
-deploy fails. Do not delete the external database when redeploying the API.
+The automated tests verify the Swagger page and OpenAPI document are served,
+along with API behavior using test adapters. They do not connect to your Neon
+database or replace the live Swagger checks above.
 
-Useful Render references:
+## 6. Images and ongoing updates
 
-- [Web Services](https://render.com/docs/web-services)
-- [Health checks](https://render.com/docs/health-checks)
-- [Free plan limitations](https://render.com/docs/free)
+Render's free service filesystem is temporary, so uploaded images may not
+survive restarts or redeploys. Keep independent image backups or use persistent
+storage/object storage before relying on image uploads.
+
+Push later code changes to the connected GitHub branch; Render automatically
+builds and deploys them. Back up Neon regularly before applying any future
+Prisma schema changes.
+
+Useful references:
+
+- [Render Blueprints](https://render.com/docs/blueprint-spec)
+- [Neon connection strings](https://neon.tech/docs/connect/connect-from-any-app)
+- [Prisma db push](https://www.prisma.io/docs/orm/reference/prisma-cli-reference#db-push)

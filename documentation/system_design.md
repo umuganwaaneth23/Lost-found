@@ -3,9 +3,11 @@
 ## Architecture
 The API is a Node.js/Express service. `src/server.js` loads environment
 configuration and starts the HTTP server; `src/app.js` defines the legacy
-`/backend/api.php` routes and middleware. MySQL access uses
-`mysql2`, while matching, validation, and token/password helpers are kept in
-separate modules. Docker Compose runs the API and MySQL with persistent storage
+`/backend/api.php` routes and middleware. PostgreSQL stores the application
+records and `pg` handles application queries. A one-time migration script uses
+`mysql2` to read existing MySQL records. Matching, validation, and
+token/password helpers are kept in separate modules. Docker Compose runs the
+API and PostgreSQL with persistent storage
 for database data and uploaded images.
 
 ## Security
@@ -14,7 +16,7 @@ for database data and uploaded images.
 - Protected endpoints require signed bearer tokens.
 - Account status is checked for every protected request.
 - Administrative and role routes require both role and active-status checks.
-- SQL statements use parameterized MySQL queries.
+- SQL statements use parameterized PostgreSQL queries.
 - Configuration and database passwords come from environment variables.
 - Security headers restrict MIME sniffing and framing.
 - Image uploads are type and size checked and stored with generated names.

@@ -17,5 +17,5 @@ Lost documents and belongings are difficult to recover because reports are fragm
 - Normal Users report found items.
 
 ## Technology
-Node.js 22+, Express, MySQL, signed bearer tokens, Docker Compose, Postman, and
-OpenAPI. An Ubuntu VPS can run the API and database in containers behind Nginx.
+Node.js 22+, Express, PostgreSQL, signed bearer tokens, Docker Compose, Postman,
+and OpenAPI. Render Blueprints provision the API and PostgreSQL database.

@@ -1,4 +1,4 @@
-require('dotenv').config();
+require('../src/config');
 const { createPool } = require('../src/db');
 
 async function main() {

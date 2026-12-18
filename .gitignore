@@ -1,5 +1,8 @@
 .env
 .env.docker
+.env.migrate
+/backend/.env
+/backend/.env.local
 /node_modules/
 npm-debug.log*
 /backend/uploads/*

@@ -128,11 +128,11 @@ async function createPossibleMatches(pool, item) {
     const score = calculateMatchScore(lost, found);
     if (score < 60) continue;
 
-    const [insertResult] = await pool.execute(
-      'INSERT IGNORE INTO matches (lost_item_id, found_item_id, match_score) VALUES (?, ?, ?)',
+    const [insertedMatches] = await pool.execute(
+      'INSERT INTO matches (lost_item_id, found_item_id, match_score) VALUES (?, ?, ?) ON CONFLICT (lost_item_id, found_item_id) DO NOTHING RETURNING match_id',
       [Number(lost.item_id), Number(found.item_id), score],
     );
-    if (insertResult.affectedRows > 0) {
+    if (insertedMatches.length > 0) {
       await notify(
         pool,
         Number(lost.user_id),
@@ -140,7 +140,7 @@ async function createPossibleMatches(pool, item) {
         'A found report may match your lost item. Review the match for confirmation.',
       );
       await pool.execute(
-        "UPDATE items SET status = 'MATCHED' WHERE item_id IN (?, ?)",
+        "UPDATE items SET status = 'MATCHED', updated_at = CURRENT_TIMESTAMP WHERE item_id IN (?, ?)",
         [Number(lost.item_id), Number(found.item_id)],
       );
     }
@@ -154,7 +154,7 @@ function createItemHandlers(pool) {
     if (error) return jsonResponse(res, 422, { success: false, message: error });
 
     const [result] = await pool.execute(
-      "INSERT INTO items (user_id, item_name, category, report_type, description, location, item_date, image_path, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'OPEN')",
+      "INSERT INTO items (user_id, item_name, category, report_type, description, location, item_date, image_path, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'OPEN') RETURNING item_id",
       [
         Number(req.user.user_id),
         String(input.item_name).trim(),
@@ -166,7 +166,7 @@ function createItemHandlers(pool) {
         input.image_path === undefined || input.image_path === null ? null : String(input.image_path),
       ],
     );
-    const itemId = Number(result.insertId);
+    const itemId = Number(result[0].item_id);
     const [items] = await pool.execute('SELECT * FROM items WHERE item_id = ?', [itemId]);
     if (items[0]) await createPossibleMatches(pool, items[0]);
     await logActivity(pool, Number(req.user.user_id), action, `Reported ${reportType.toLowerCase()} item ${itemId}.`);
@@ -193,16 +193,20 @@ function createItemHandlers(pool) {
 function createApp(options = {}) {
   const pool = options.pool;
   if (!pool || typeof pool.execute !== 'function') {
-    throw new TypeError('createApp requires a MySQL-compatible pool.');
+    throw new TypeError('createApp requires a database adapter with an execute method.');
   }
   const appEnv = options.appEnv || process.env.APP_ENV || 'local';
+  const registrationEnabled = options.registrationEnabled === undefined
+    ? process.env.REGISTRATION_ENABLED !== 'false'
+    : options.registrationEnabled;
   const secret = options.secret || process.env.APP_SECRET;
   if (!secret && appEnv === 'production') {
     throw new Error('APP_SECRET must be set when APP_ENV is production.');
   }
   const tokenSecret = secret || 'change-me';
-  const uploadsDir = options.uploadsDir || path.resolve(__dirname, '..', 'backend', 'uploads');
-  const documentationDir = path.resolve(__dirname, '..', 'documentation');
+  const uploadsDir = options.uploadsDir || path.resolve(__dirname, '..', 'uploads');
+  const frontendDir = path.resolve(__dirname, '..', '..', 'frontend', 'public');
+  const documentationDir = path.resolve(__dirname, '..', '..', 'documentation');
   const app = express();
   const api = express.Router();
   const authenticate = createAuthenticationMiddleware(pool, tokenSecret);
@@ -242,7 +246,9 @@ function createApp(options = {}) {
   };
   app.get(['/', '/Lost-found', '/Lost-found/'], rootHandler);
 
+  app.use('/documentation', express.static(frontendDir));
   app.use('/documentation', express.static(documentationDir));
+  app.use('/Lost-found/documentation', express.static(frontendDir));
   app.use('/Lost-found/documentation', express.static(documentationDir));
   app.use('/backend/uploads', express.static(uploadsDir));
   app.use('/Lost-found/backend/uploads', express.static(uploadsDir));
@@ -260,6 +266,12 @@ function createApp(options = {}) {
   }));
 
   api.post('/auth/register', asyncHandler(async (req, res) => {
+    if (!registrationEnabled) {
+      return jsonResponse(res, 503, {
+        success: false,
+        message: 'Registration is temporarily disabled.',
+      });
+    }
     const input = inputJson(req);
     const requiredError = validateRequired(input, ['full_name', 'email', 'phone', 'password', 'role']);
     if (requiredError) return jsonResponse(res, 422, { success: false, message: requiredError });
@@ -285,10 +297,10 @@ function createApp(options = {}) {
     const status = input.role === 'FINDER' ? 'PENDING' : 'ACTIVE';
     const passwordHash = await hashPassword(String(input.password));
     const [result] = await pool.execute(
-      'INSERT INTO users (full_name, email, phone, password, role, account_status) VALUES (?, ?, ?, ?, ?, ?)',
+      'INSERT INTO users (full_name, email, phone, password, role, account_status) VALUES (?, ?, ?, ?, ?, ?) RETURNING user_id',
       [String(input.full_name).trim(), email, String(input.phone).trim(), passwordHash, input.role, status],
     );
-    const userId = Number(result.insertId);
+    const userId = Number(result[0].user_id);
     await logActivity(pool, userId, 'USER_REGISTERED', `Registered as ${input.role}.`);
 
     return jsonResponse(res, 201, {
@@ -360,7 +372,7 @@ function createApp(options = {}) {
     const error = validateRequired(input, ['full_name', 'phone']);
     if (error) return jsonResponse(res, 422, { success: false, message: error });
     await pool.execute(
-      'UPDATE users SET full_name = ?, phone = ? WHERE user_id = ?',
+      'UPDATE users SET full_name = ?, phone = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?',
       [String(input.full_name).trim(), String(input.phone).trim(), Number(req.user.user_id)],
     );
     await logActivity(pool, Number(req.user.user_id), 'PROFILE_UPDATED', 'Updated profile information.');
@@ -431,7 +443,7 @@ function createApp(options = {}) {
     if (!finders[0]) return jsonResponse(res, 404, { success: false, message: 'Finder account not found.' });
 
     const reason = inputJson(req).reason;
-    await pool.execute('UPDATE users SET account_status = ? WHERE user_id = ?', [status, id]);
+    await pool.execute('UPDATE users SET account_status = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?', [status, id]);
     await pool.execute(
       'INSERT INTO admin_actions (admin_id, target_user_id, action_type, reason) VALUES (?, ?, ?, ?)',
       [
@@ -466,7 +478,7 @@ function createApp(options = {}) {
       return jsonResponse(res, 422, { success: false, message: 'Status must be ACTIVE, SUSPENDED or REJECTED.' });
     }
     const id = Number(req.params.id);
-    await pool.execute('UPDATE users SET account_status = ? WHERE user_id = ?', [input.status, id]);
+    await pool.execute('UPDATE users SET account_status = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?', [input.status, id]);
     await logActivity(
       pool,
       Number(req.user.user_id),
@@ -488,7 +500,7 @@ function createApp(options = {}) {
   }));
   api.delete('/admin/items/:id', asyncHandler(async (req, res) => {
     if (!/^\d+$/.test(req.params.id)) return apiNotFound(res);
-    await pool.execute("UPDATE items SET status = 'CLOSED' WHERE item_id = ?", [Number(req.params.id)]);
+    await pool.execute("UPDATE items SET status = 'CLOSED', updated_at = CURRENT_TIMESTAMP WHERE item_id = ?", [Number(req.params.id)]);
     await logActivity(
       pool,
       Number(req.user.user_id),
@@ -511,7 +523,7 @@ function createApp(options = {}) {
       return jsonResponse(res, 422, { success: false, message: 'Status must be REVIEWED, APPROVED or REJECTED.' });
     }
     const id = Number(req.params.id);
-    await pool.execute('UPDATE matches SET admin_status = ? WHERE match_id = ?', [input.status, id]);
+    await pool.execute('UPDATE matches SET admin_status = ?, updated_at = CURRENT_TIMESTAMP WHERE match_id = ?', [input.status, id]);
     await logActivity(
       pool,
       Number(req.user.user_id),
@@ -578,7 +590,7 @@ function createApp(options = {}) {
     const error = itemFieldsValid(input);
     if (error) return jsonResponse(res, 422, { success: false, message: error });
     await pool.execute(
-      'UPDATE items SET item_name = ?, category = ?, description = ?, location = ?, item_date = ? WHERE item_id = ?',
+      'UPDATE items SET item_name = ?, category = ?, description = ?, location = ?, item_date = ?, updated_at = CURRENT_TIMESTAMP WHERE item_id = ?',
       [
         String(input.item_name).trim(),
         String(input.category).trim(),
@@ -626,11 +638,11 @@ function createApp(options = {}) {
     const match = matches[0];
     if (!match) return jsonResponse(res, 404, { success: false, message: 'Match not found.' });
     await pool.execute(
-      'UPDATE matches SET finder_response = ? WHERE match_id = ?',
+      'UPDATE matches SET finder_response = ?, updated_at = CURRENT_TIMESTAMP WHERE match_id = ?',
       [input.response, Number(req.params.id)],
     );
     await pool.execute(
-      'UPDATE items SET status = ? WHERE item_id = ?',
+      'UPDATE items SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE item_id = ?',
       [input.response === 'CONFIRMED' ? 'CONFIRMED' : 'OPEN', Number(match.lost_item_id)],
     );
     await logActivity(
@@ -681,7 +693,7 @@ function createApp(options = {}) {
     const error = itemFieldsValid(input);
     if (error) return jsonResponse(res, 422, { success: false, message: error });
     await pool.execute(
-      'UPDATE items SET item_name = ?, category = ?, description = ?, location = ?, item_date = ? WHERE item_id = ?',
+      'UPDATE items SET item_name = ?, category = ?, description = ?, location = ?, item_date = ?, updated_at = CURRENT_TIMESTAMP WHERE item_id = ?',
       [
         String(input.item_name).trim(),
         String(input.category).trim(),

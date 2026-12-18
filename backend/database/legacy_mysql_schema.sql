@@ -1,3 +1,4 @@
+-- Preserved as the source schema for migrating existing MySQL records.
 CREATE DATABASE IF NOT EXISTS lost_found_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE lost_found_db;
 

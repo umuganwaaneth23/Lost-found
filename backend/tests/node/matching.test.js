@@ -39,7 +39,7 @@ test('item date validation rejects impossible dates and accepts leap days', () =
   assert.equal(itemFieldsValid({ ...item, item_date: '0099-01-01' }), 'item_date must be a valid calendar date.');
 });
 
-test('match dates in the first valid MySQL year are handled without JavaScript year offsets', () => {
+test('match dates in the first supported year are handled without JavaScript year offsets', () => {
   const item = {
     item_name: 'Wallet',
     category: 'Personal',
