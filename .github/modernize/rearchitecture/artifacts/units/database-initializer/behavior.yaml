@@ -1,0 +1,13 @@
+unit: database-initializer
+side_effects:
+  - source_loc: "backend/setup_database.php:16"
+    effect: "Connect to MySQL and execute each statement from database/lost_found_db.sql to create the database and schema."
+    must_preserve: true
+error_paths:
+  - source_loc: "backend/setup_database.php:19"
+    trigger: "MySQL connection or schema initialization fails."
+    outcome: "Write a failure message to stderr and exit with status 1."
+    contract: "CLI non-zero exit status."
+    must_preserve: true
+concurrency:
+  model: sync

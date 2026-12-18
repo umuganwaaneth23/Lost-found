@@ -1,0 +1,9 @@
+unit: root-service-info
+branches:
+  - source_loc: "index.php:1"
+    condition: "GET /."
+    behavior: "Return JSON containing success, service name, API base URL, and health URL, with URLs rooted at the installation path."
+    must_preserve: true
+error_paths: []
+concurrency:
+  model: sync

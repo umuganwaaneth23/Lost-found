@@ -1,0 +1,15 @@
+unit: database-initializer
+bindings:
+  - type: convention
+    name: "CLI database setup script"
+    source_loc: "backend/setup_database.php:1"
+    target: "Node.js database initialization command"
+    must_appear_in_target: true
+    notes: "Reads and executes database/lost_found_db.sql; the existing schema is the persisted contract."
+runtime_config:
+  - key: "DB_HOST, DB_PORT, DB_USER, DB_PASSWORD"
+    source_loc: "backend/setup_database.php:3"
+    source: env
+    default_value: "127.0.0.1, 3306, root, empty password"
+    must_appear_in_target: true
+    notes: "Connects without a selected database before importing the SQL file."

@@ -1,0 +1,87 @@
+unit: claimback-api
+side_effects:
+  - source_loc: "backend/index.php:84"
+    effect: "Registration inserts a user and writes a USER_REGISTERED activity log; FINDER registrations start PENDING while NORMAL_USER registrations start ACTIVE."
+    must_preserve: true
+  - source_loc: "backend/index.php:100"
+    effect: "Successful login writes a USER_LOGIN activity log and returns a one-day signed bearer token."
+    must_preserve: true
+  - source_loc: "backend/index.php:120"
+    effect: "Image upload stores a MIME-validated image in backend/uploads and logs IMAGE_UPLOADED."
+    must_preserve: true
+  - source_loc: "backend/index.php:146"
+    effect: "Administrator finder decisions update account status, insert an admin_actions row, notify the finder, and log the decision."
+    must_preserve: true
+  - source_loc: "backend/index.php:162"
+    effect: "Administrator item removal changes status to CLOSED and logs ITEM_REMOVED; it does not delete the row."
+    must_preserve: true
+  - source_loc: "backend/index.php:184"
+    effect: "Creating a lost or found report inserts an item, calculates possible matches, may insert matches/update both item statuses/notify the lost-item owner, and logs the report."
+    must_preserve: true
+  - source_loc: "backend/index.php:218"
+    effect: "Finder match response updates finder_response and the lost-item status, logs MATCH_RESPONSE, and creates a notification."
+    must_preserve: true
+branches:
+  - source_loc: "backend/index.php:10"
+    condition: "HTTP method is OPTIONS."
+    behavior: "Return 204 after setting CORS and security headers, without requiring authentication."
+    must_preserve: true
+  - source_loc: "backend/index.php:74"
+    condition: "GET /health."
+    behavior: "Return success, operational status, service name, database-connected marker, and an ISO-8601 UTC timestamp."
+    must_preserve: true
+  - source_loc: "backend/index.php:84"
+    condition: "Registration role is FINDER or NORMAL_USER."
+    behavior: "Allow those public roles only; reject other roles, invalid email, missing fields, short passwords, and duplicate email with their documented status/message."
+    must_preserve: true
+  - source_loc: "backend/index.php:100"
+    condition: "Login user is missing, password does not verify, or account status is PENDING, REJECTED, or SUSPENDED."
+    behavior: "Return 401 for invalid credentials and 403 with status-specific messages for inactive account states."
+    must_preserve: true
+  - source_loc: "backend/index.php:120"
+    condition: "Upload file is absent, exceeds 5 MB, or has MIME type other than JPEG, PNG, or WebP."
+    behavior: "Return 422 with the corresponding upload validation message."
+    must_preserve: true
+  - source_loc: "backend/index.php:61"
+    condition: "Possible-match score is below 60."
+    behavior: "Do not create a match; at or above 60, insert only a previously absent lost/found pair."
+    must_preserve: true
+  - source_loc: "backend/index.php:195"
+    condition: "Requested item or match does not exist for the authenticated owner."
+    behavior: "Return 404 rather than exposing another user's record."
+    must_preserve: true
+  - source_loc: "backend/index.php:137"
+    condition: "Path begins with /admin, /finder, or /user."
+    behavior: "Require the matching role and ACTIVE account before domain operations."
+    must_preserve: true
+  - source_loc: "backend/index.php:162"
+    condition: "Finder/user deletes an owned item versus administrator removes an item."
+    behavior: "Finder and normal-user routes physically delete their own item; administrator action closes the item by changing status."
+    must_preserve: true
+  - source_loc: "backend/index.php:268"
+    condition: "No route matches the request."
+    behavior: "Return 404 JSON {success:false,message:'API endpoint not found.'}; unexpected exceptions return a 500 JSON envelope and reveal details only in local APP_ENV."
+    must_preserve: true
+error_paths:
+  - source_loc: "backend/helpers.php:56"
+    trigger: "Missing, malformed, invalid-signature, expired, or suspended-user bearer token."
+    outcome: "401 JSON authentication-required message."
+    contract: "HTTP 401; {success:false,message:string}"
+    must_preserve: true
+  - source_loc: "backend/helpers.php:58"
+    trigger: "Authenticated user has the wrong role or is not ACTIVE."
+    outcome: "403 JSON authorization/account-state message."
+    contract: "HTTP 403; {success:false,message:string}"
+    must_preserve: true
+  - source_loc: "backend/index.php:269"
+    trigger: "Unhandled exception during a dispatched route."
+    outcome: "500 JSON internal-server-error message; details are null outside local APP_ENV."
+    contract: "HTTP 500; {success:false,message:string,error:string|null}"
+    must_preserve: true
+concurrency:
+  model: sync
+  tx_boundary:
+    source_loc: "backend/index.php:1"
+    scope: "PDO statements run synchronously with MySQL autocommit; report creation, match insertion, notifications, and activity logging are not enclosed in an explicit transaction."
+    isolation: "MySQL default; not explicitly configured."
+    must_preserve: true

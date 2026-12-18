@@ -28,30 +28,13 @@ The local API is at `http://localhost:3000/backend/api.php`; health is at
 Never use the local default administrator credentials in production. Never
 commit `.env` or production secrets.
 
-## Deploy to an Ubuntu VPS
+## Deploy on Render
 
-The project includes Docker Compose for running the Node.js API and MySQL with
-persistent database and image-upload storage. Follow [deploy.md](deploy.md) for
-the VPS setup, upload steps, security settings, optional domain/HTTPS setup, and
-updates. A domain is not required for initial testing by server IP, but public
-HTTP is not encrypted; use HTTPS before sending real passwords or user data.
-
-Quick start after copying `.env.docker.example` to `.env.docker` and replacing
-all example secrets:
-
-```sh
-docker compose --env-file .env.docker up --build -d
-docker compose --env-file .env.docker exec app npm run admin:create
-```
-
-The API health check is `http://localhost:8080/backend/api.php/health`; Swagger
-UI is at `http://localhost:8080/documentation/swagger.html`. Change `APP_PORT`
-in `.env.docker` to use another host port.
-
-MySQL is not exposed directly to the host. The database and uploaded images use
-persistent Docker volumes. The SQL schema is imported automatically only when
-the database volume is first created. Do not run `docker compose down -v`
-unless you intend to permanently delete that database and its uploaded data.
+Follow [deploy.md](deploy.md) to connect the repository to Render and configure
+the required MySQL database. Render's managed database is PostgreSQL, so this
+MySQL application needs an external MySQL-compatible database unless it is
+migrated to PostgreSQL. Render's free web service also has temporary file
+storage; use a paid persistent disk to retain uploaded images.
 
 ## Checks
 

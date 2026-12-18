@@ -1,0 +1,27 @@
+unit: administrator-initializer
+bindings:
+  - type: convention
+    name: "CLI administrator bootstrap script"
+    source_loc: "backend/setup_admin.php:1"
+    target: "Node.js administrator bootstrap command"
+    must_appear_in_target: true
+    notes: "The command is idempotent by email lookup and stores a password_hash-compatible password."
+runtime_config:
+  - key: "ADMIN_EMAIL"
+    source_loc: "backend/setup_admin.php:6"
+    source: env
+    default_value: "admin@claimback.local"
+    must_appear_in_target: true
+    notes: "Email is normalized to lowercase before insertion."
+  - key: "ADMIN_PHONE"
+    source_loc: "backend/setup_admin.php:7"
+    source: env
+    default_value: "0780000000"
+    must_appear_in_target: true
+    notes: "Phone number stored for the initial administrator."
+  - key: "ADMIN_PASSWORD"
+    source_loc: "backend/setup_admin.php:8"
+    source: env
+    default_value: "AdminPass123"
+    must_appear_in_target: true
+    notes: "Use a production secret instead of the source default."

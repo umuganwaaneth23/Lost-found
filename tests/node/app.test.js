@@ -1,6 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createApp } = require('../../src/app');
+const { createSslOptions } = require('../../src/db');
 
 test('API health route is wired under the legacy API prefix', async (t) => {
   const app = createApp({
@@ -28,4 +29,15 @@ test('production configuration refuses to start without an application signing s
     () => createApp({ pool: { execute() {} }, appEnv: 'production' }),
     /APP_SECRET must be set/,
   );
+});
+
+test('database TLS verifies certificates and accepts a provider CA', () => {
+  assert.equal(createSslOptions({ DB_SSL: 'false' }), undefined);
+  assert.deepEqual(createSslOptions({
+    DB_SSL: 'true',
+    DB_SSL_CA: '-----BEGIN CERTIFICATE-----\\nCA DATA\\n-----END CERTIFICATE-----',
+  }), {
+    rejectUnauthorized: true,
+    ca: '-----BEGIN CERTIFICATE-----\nCA DATA\n-----END CERTIFICATE-----',
+  });
 });

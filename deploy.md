@@ -1,330 +1,186 @@
-# Online deployment guide
+# Deploy ClaimBack on Render
 
-This guide deploys ClaimBack to an **Ubuntu VPS** using Docker Compose and Nginx.
-A domain is optional for initial testing by IP; HTTPS with a domain is
-recommended before accepting real user accounts or data. It assumes you can use
-GitHub and SSH. It is not a guide for shared hosting/cPanel; those environments
-generally do not support this Docker setup.
+This guide deploys the Node.js API as a Render Web Service. You will need a
+GitHub account and a MySQL database that Render can reach.
 
-The Node.js container is bound to `127.0.0.1` only, and MySQL is not published
-to the internet. Nginx serves the application on port 80; add HTTPS when you
-have a domain pointed at the VPS.
+> **Database requirement:** ClaimBack currently uses MySQL. Render's managed
+> relational database is PostgreSQL, which this application cannot use without
+> a database-driver and schema migration. Do not create a Render Postgres
+> database for this version. Use an external MySQL-compatible provider, or ask
+> for a PostgreSQL migration before continuing.
 
-## 1. Prepare the VPS
+> **Free-plan limitations:** Render's free web service can spin down after
+> inactivity, causing a slow first request. Its filesystem is temporary, so
+> uploaded images are lost on restart or redeploy. Free services are intended
+> for testing, not production. A persistent disk for uploads requires a paid
+> web service. Check Render's [current free-plan limits](https://render.com/docs/free)
+> and [pricing](https://render.com/pricing).
 
-1. Create an Ubuntu 22.04 or 24.04 VPS with at least 2 GB RAM and enough disk
-   space for the database, uploaded images, and backups.
-2. Use a normal server account with `sudo` access. Configure SSH key access;
-   avoid enabling password login or direct root login if your provider allows
-   you to disable them.
+## 1. Push the project to GitHub
 
-In the VPS provider's firewall, allow inbound SSH on your configured SSH port
-(normally 22) and HTTP (80). Allow HTTPS (443) now or when you later add a
-domain. Do not open MySQL (3306) or the application port (8080) to the internet.
-
-## 2. Upload the project to GitHub
-
-The recommended upload path is to push the project to GitHub, then clone it
-onto the VPS. From PowerShell on your development computer:
+The Node.js migration is committed locally. This Render guide and its TLS
+settings may still be uncommitted. From PowerShell in the project folder, save
+those updates and push the `main` branch:
 
 ```powershell
 Set-Location C:\xampp1\htdocs\Lost-found
 git status --short
-```
-
-Confirm that `.env` and `.env.docker` are not staged or tracked. They contain
-secrets and must never be uploaded. The repository ignores these files, but
-check before continuing. This command should print nothing:
-
-```powershell
-git ls-files .env .env.docker
-```
-
-If it prints either filename, stop and remove that file from Git tracking before
-uploading. If a real secret was ever committed, rotate it; deleting it from the
-latest commit does not remove it from Git history. Add and push the deployment
-files and application changes:
-
-```powershell
-git add Dockerfile compose.yaml .dockerignore .env.docker.example .gitignore README.md deploy.md package.json package-lock.json src scripts tests\node tests\api_smoke_test.ps1 documentation\openapi.json
-git status
-git commit -m "Prepare project for online deployment"
-git branch --show-current
+git add README.md deploy.md .env.example .env.docker.example src/db.js scripts/setup-database.js tests/node/app.test.js
+git commit -m "Prepare Render deployment"
 git push origin main
 ```
 
-If `git branch --show-current` prints something other than `main`, use that
-branch name in the `git push` command instead. If the GitHub repository is
-private, configure SSH-key access for the VPS before cloning it.
+If your current branch is not `main`, push that branch instead. Never add
+`.env` or `.env.docker` to Git; they contain credentials. Render will build
+from the pushed GitHub commit after you connect the repository.
 
-## 3. Install server software
+## 2. Create and prepare a MySQL database
 
-Connect from PowerShell, replacing the placeholders with your server account
-and IP address:
+Render does not provide a managed MySQL database. Choose a MySQL-compatible
+database provider that:
+
+- allows connections from your Render service;
+- provides a hostname, port, database name, username, and password;
+- grants a database administrator permission to create `lost_found_db` and
+  its tables; and
+- supports MySQL TLS connections from your Render service.
+
+ClaimBack supports TLS with certificate verification. Set `DB_SSL=true`; if
+your provider supplies a custom CA certificate, also set `DB_SSL_CA` to that
+certificate. Do not disable certificate verification to work around connection
+errors.
+
+To initialize the schema and create the first administrator, use your computer
+to connect to the database. In PowerShell:
 
 ```powershell
-ssh <server-user>@<server-ip>
+Copy-Item .env.example .env
+notepad .env
 ```
 
-On the VPS, install Git and Nginx:
+Set the MySQL connection values in `.env`:
 
-```bash
-sudo apt update
-sudo apt install -y ca-certificates curl git nginx
+```dotenv
+DB_HOST=your-mysql-host
+DB_PORT=3306
+DB_NAME=lost_found_db
+DB_USER=your-mysql-user
+DB_PASSWORD=your-mysql-password
+DB_SSL=true
+DB_SSL_CA=
+APP_SECRET=replace-with-a-long-random-secret
+APP_ENV=local
+ADMIN_EMAIL=your-admin-email
+ADMIN_PHONE=your-admin-phone
+ADMIN_PASSWORD=replace-with-a-strong-password
 ```
 
-Install Docker Engine and the Compose plugin from Docker's official Ubuntu
-repository:
+The database user used for initialization must be allowed to create the
+`lost_found_db` database. In the project folder, run:
 
-```bash
-sudo install -m 0755 -d /etc/apt/keyrings
-sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
-sudo chmod a+r /etc/apt/keyrings/docker.asc
-echo "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu $(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}") stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
-sudo apt update
-sudo apt install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
-sudo systemctl enable --now docker
-docker --version
-docker compose version
+```powershell
+npm ci
+npm run db:init
+npm run admin:create
 ```
 
-The commands below use `sudo docker compose`, so you do not need to add your
-account to the privileged `docker` group.
+If the database provider restricts incoming connections, follow its allowlist
+instructions for both your temporary setup connection and the Render service.
+Do not expose MySQL to all internet addresses. Keep `.env` private and do not
+commit it. The administrator credentials above are for initializing the
+account; save them securely.
 
-If UFW is enabled, allow SSH before enabling the firewall, then allow web
-traffic:
+## 3. Create the Render Web Service
 
-```bash
-sudo ufw allow 22/tcp
-sudo ufw allow 80/tcp
-sudo ufw enable
-sudo ufw status
-```
+1. Sign in at [Render](https://dashboard.render.com/).
+2. Select **New + → Web Service** and connect your GitHub account.
+3. Choose the `Lost-found` repository and the branch you pushed.
+4. Configure the service:
 
-If SSH uses a non-default port, allow that port instead of `22/tcp` before
-enabling UFW. Allow `443/tcp` later if you add HTTPS. Also keep the
-provider-level firewall rules from Step 1 in sync.
+   | Setting | Value |
+   | --- | --- |
+   | Name | `claimback-api` (or another available name) |
+   | Language/runtime | Node |
+   | Build command | `npm ci` |
+   | Start command | `npm start` |
+   | Health check path | `/backend/api.php/health` |
 
-## 4. Download the project onto the VPS
+5. Choose a plan. The Free plan is suitable for a demo, with the limitations
+   described above. Choose a paid plan if the service must stay warm or store
+   uploaded images on a Render disk.
+6. Select **Create Web Service** and wait for the first deploy to finish.
 
-Create an application directory and clone the GitHub repository:
+The service binds to Render's `PORT` environment variable automatically.
+Do not set a fixed port in the Render dashboard.
 
-```bash
-sudo mkdir -p /opt/claimback
-sudo chown "$USER":"$USER" /opt/claimback
-git clone https://github.com/umuganwaaneth23/Lost-found.git /opt/claimback
-cd /opt/claimback
-```
+## 4. Set Render environment variables
 
-If the repository is private, use the SSH clone URL after setting up a
-read-only deploy key for the repository. Do not put a GitHub access token in a
-clone URL or shell command. The SSH clone command is:
+Open the service in the Render dashboard, then go to **Environment** and add:
 
-```bash
-git clone git@github.com:umuganwaaneth23/Lost-found.git /opt/claimback
-```
-
-Confirm the required deployment files are present:
-
-```bash
-ls -la
-```
-
-You should see `Dockerfile`, `compose.yaml`, `.env.docker.example`,
-`package.json`, and the `database` directory.
-
-## 5. Configure production secrets
-
-Create the server-only environment file and restrict its permissions:
-
-```bash
-cp .env.docker.example .env.docker
-chmod 600 .env.docker
-nano .env.docker
-```
-
-Set these values in `.env.docker`:
-
-| Variable | Value |
+| Key | Value |
 | --- | --- |
-| `DB_HOST` | Keep as `db` |
-| `DB_PORT` | Keep as `3306` |
-| `DB_NAME` | Keep as `lost_found_db`, unless you intentionally change the database name |
-| `DB_USER` | Keep as `claimback`, unless you intentionally change the database user |
-| `DB_PASSWORD` | Replace with a long, unique database password |
-| `MYSQL_ROOT_PASSWORD` | Replace with a different long, unique password |
-| `APP_SECRET` | Replace with a long, random signing secret |
-| `APP_ENV` | Keep as `production` |
-| `APP_PORT` | Keep as `8080`; this is bound to localhost, not exposed publicly |
-| `ADMIN_EMAIL` | Set the real administrator sign-in email |
-| `ADMIN_PHONE` | Set the administrator phone number |
-| `ADMIN_PASSWORD` | Replace with a strong, unique administrator password |
+| `APP_ENV` | `production` |
+| `APP_SECRET` | A new, long, random secret; do not reuse a database password |
+| `DB_HOST` | Hostname supplied by your MySQL provider |
+| `DB_PORT` | Port supplied by your MySQL provider, usually `3306` |
+| `DB_NAME` | `lost_found_db` |
+| `DB_USER` | MySQL username |
+| `DB_PASSWORD` | MySQL password |
+| `DB_SSL` | `true` |
+| `DB_SSL_CA` | The CA certificate from your provider, if one is required; otherwise leave unset |
 
-Generate random hexadecimal secrets on the VPS with `openssl rand -hex 32`.
-Run it separately for the database password, MySQL root password, and
-`APP_SECRET`; do not reuse values. Generate and safely record a strong
-administrator password. Replace every `replace-with-...` placeholder before
-starting the services. Keep `.env.docker` only on the server and never commit
-or share it.
+Generate a signing secret locally with Node.js:
 
-Check that Git will ignore the server environment file:
-
-```bash
-git check-ignore -v .env.docker
+```powershell
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ```
 
-## 6. Start the application and initialize the administrator
+Use the database provider's documented hostname and credentials. Do not put
+`MYSQL_ROOT_PASSWORD` or `APP_PORT` in Render; those are only for the optional
+Docker Compose setup. If you enter `DB_SSL_CA`, paste the provider's CA
+certificate into that value. Click **Save, rebuild, and deploy** after changing
+the variables.
 
-Build and start the application and database:
+## 5. Keep uploaded images between deploys (paid service)
 
-```bash
-sudo docker compose --env-file .env.docker up --build -d
-sudo docker compose --env-file .env.docker ps
-```
+Without persistent storage, uploaded images disappear when Render restarts or
+redeploys the service. To preserve them:
 
-Wait until the database reports healthy. If a service is not running, inspect
-its logs:
+1. Upgrade the Web Service to a plan that supports persistent disks.
+2. In the service's **Disks** settings, add a disk mounted at `/var/data`.
+3. Add this environment variable:
 
-```bash
-sudo docker compose --env-file .env.docker logs --tail=100 app db
-```
+   | Key | Value |
+   | --- | --- |
+   | `UPLOAD_DIR` | `/var/data/uploads` |
 
-The schema in `database/lost_found_db.sql` is loaded automatically the first
-time the database volume is created. Create the first administrator using the
-values from `.env.docker`:
+4. Save and redeploy. The app creates the `uploads` directory if it does not
+   exist.
 
-```bash
-sudo docker compose --env-file .env.docker exec app npm run admin:create
-```
+See Render's [persistent disk guide](https://render.com/docs/disks). A free web
+service cannot use a persistent disk; for a free demo, assume uploaded images
+may be lost.
 
-On your development computer, set `ADMIN_EMAIL` and `ADMIN_PASSWORD` to the
-same values in `.env.docker` before running `tests\api_smoke_test.ps1`, or pass
-them as script parameters.
+## 6. Verify the deployment
 
-The app's internal HTTP port is available only on the VPS itself. You can check
-the health endpoint locally on the VPS:
+Render assigns the service a URL such as
+`https://claimback-api.onrender.com` and provides HTTPS automatically. Open:
 
-```bash
-curl --fail http://127.0.0.1:8080/backend/api.php/health
-```
+- Health: `https://<your-service-name>.onrender.com/backend/api.php/health`
+- Swagger UI: `https://<your-service-name>.onrender.com/documentation/swagger.html`
 
-## 7. Make it reachable by the server IP
+The health response should say the API is operational and the database is
+connected. Log in with the administrator account you created, then use its
+token in Swagger's **Authorize** dialog.
 
-Create an Nginx site:
+## 7. Deploy updates
 
-```bash
-sudo nano /etc/nginx/sites-available/claimback
-```
+After you push a change to the connected GitHub branch, Render automatically
+builds and deploys it. Check the service's **Events** and **Logs** pages if a
+deploy fails. Do not delete the external database when redeploying the API.
 
-For initial testing without a domain, add:
-```nginx
-server {
-    listen 80;
-    server_name _;
+Useful Render references:
 
-    client_max_body_size 6m;
-
-    location / {
-        proxy_pass http://127.0.0.1:8080;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-    }
-}
-```
-
-Enable the site and check the Nginx configuration:
-
-```bash
-sudo ln -s /etc/nginx/sites-available/claimback /etc/nginx/sites-enabled/claimback
-sudo rm -f /etc/nginx/sites-enabled/default
-sudo nginx -t
-sudo systemctl reload nginx
-```
-
-Open the health check using your VPS public IP:
-
-```bash
-http://<server-ip>/backend/api.php/health
-```
-
-This initial IP setup uses plain HTTP, which does not encrypt passwords, tokens,
-or personal data. Use it only to confirm the demo works with test accounts and
-fake data. Do not invite real users or send real credentials until HTTPS is
-enabled.
-
-## 8. Optional: enable HTTPS when you have a domain
-
-To securely accept real users, obtain a domain or subdomain and point its `A`
-record to the VPS public IPv4 address. Configure an `AAAA` record only if IPv6
-works on your VPS. Wait for DNS to resolve. Install Certbot:
-```bash
-sudo apt update
-sudo apt install -y certbot python3-certbot-nginx
-```
-
-Edit `/etc/nginx/sites-available/claimback` and replace `server_name _;` with
-the domain name, for example `server_name claimback.example.com;`. Test and
-reload Nginx:
-```bash
-sudo nginx -t
-sudo systemctl reload nginx
-```
-
-Request a Let's Encrypt certificate, replacing the example hostname:
-```bash
-sudo certbot --nginx -d claimback.example.com -d www.claimback.example.com
-```
-
-If you do not have a `www` DNS record, omit `-d www.claimback.example.com`.
-Follow Certbot's prompts and choose the option to redirect HTTP to HTTPS. Test
-automatic certificate renewal:
-
-```bash
-sudo certbot renew --dry-run
-```
-
-## 9. Verify the deployment
-
-Open the health endpoint and Swagger UI using the VPS IP for an HTTP test, or
-your domain with HTTPS after completing the previous step:
-
-- Health check: `http://<server-ip>/backend/api.php/health`
-- Swagger UI: `http://<server-ip>/documentation/swagger.html`
-
-The health response should report the service as operational and the database
-as connected. In Swagger, use **Authorize** and enter the administrator's
-access token after logging in through the API. Confirm the site redirects
-HTTP to HTTPS once HTTPS is enabled, and that an uploaded image can be opened
-from its returned `image_path`.
-
-## 10. Routine updates and data safety
-
-To deploy a later change, push it to GitHub, then on the VPS:
-
-```bash
-cd /opt/claimback
-git pull
-sudo docker compose --env-file .env.docker up --build -d
-sudo docker compose --env-file .env.docker ps
-```
-
-The database and uploaded images are stored in Docker volumes. Back up the
-database and uploaded images regularly and store backups somewhere other than
-this VPS. Never use `docker compose down -v` for a normal update: it deletes
-the volumes, including the database and uploaded images. The SQL initialization
-file only runs when the database volume is first created.
-
-Useful diagnostics:
-
-```bash
-sudo docker compose --env-file .env.docker logs --tail=100
-sudo systemctl status nginx
-sudo nginx -t
-```
-
-For problems, check the VPS and provider firewalls, DNS records, Nginx
-`server_name`, `.env.docker` values, and Docker service logs. Keep the operating
-system and Docker images updated, and do not expose port 3306 or 8080 publicly.
+- [Web Services](https://render.com/docs/web-services)
+- [Health checks](https://render.com/docs/health-checks)
+- [Free plan limitations](https://render.com/docs/free)

@@ -1,0 +1,9 @@
+unit: test-data-cleanup
+side_effects:
+  - source_loc: "backend/cleanup_test_data.php:5"
+    effect: "Delete the two named test accounts and additional fixture accounts matching the specified email patterns; database cascades remove related rows."
+    must_preserve: true
+branches: []
+error_paths: []
+concurrency:
+  model: sync

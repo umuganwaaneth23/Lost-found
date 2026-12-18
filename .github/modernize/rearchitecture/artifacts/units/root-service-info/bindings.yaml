@@ -1,0 +1,9 @@
+unit: root-service-info
+bindings:
+  - type: route-declaration
+    name: "GET /"
+    source_loc: "index.php:1"
+    target: "Node.js root metadata route"
+    must_appear_in_target: true
+    notes: "Responds with application/json; URLs adapt to whether the app is mounted at the web root or a subdirectory."
+runtime_config: []

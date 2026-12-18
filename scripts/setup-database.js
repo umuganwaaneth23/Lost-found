@@ -2,6 +2,7 @@ require('dotenv').config();
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const mysql = require('mysql2/promise');
+const { createSslOptions } = require('../src/db');
 
 async function main() {
   const connection = await mysql.createConnection({
@@ -9,6 +10,7 @@ async function main() {
     port: Number(process.env.DB_PORT || 3306),
     user: process.env.DB_USER || 'root',
     password: process.env.DB_PASSWORD || '',
+    ssl: createSslOptions(process.env),
     charset: 'utf8mb4',
     multipleStatements: true,
   });
