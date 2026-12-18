@@ -10,7 +10,7 @@ OpenAPI JSON:
 
 `http://localhost:3000/documentation/openapi.json`
 
-Local API base URL: `http://localhost:3000/backend/api.php`
+Local API base URL: `http://localhost:4000/api`
 
 Protected endpoints require `Authorization: Bearer <token>`. In Swagger UI's **Authorize** dialog, paste the token only; Swagger adds the `Bearer` prefix automatically.
 

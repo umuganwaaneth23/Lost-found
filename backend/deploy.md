@@ -4,10 +4,10 @@ ClaimBack uses an Express API, a separate Vite frontend, and a PostgreSQL
 database hosted by Neon. Deploy both app folders to a Node.js host with Node 22
 or later. This project does not require a platform-specific deployment manifest.
 
-> **Credential warning:** A Neon password has been pasted into chat. Rotate it
-> before use. Store the new pooled and direct URLs only in `backend/.env` and
-> your hosting provider's private environment settings. Do not paste or commit
-> them.
+> **Credential warning:** Keep database and Cloudinary credentials private.
+> Rotate any secret that has been shared. Store values only in `backend/.env`
+> and your hosting provider's private environment settings; do not paste or
+> commit them.
 
 ## Local setup
 
@@ -28,13 +28,13 @@ or later. This project does not require a platform-specific deployment manifest.
 
 5. To run locally, start the API with `npm --prefix backend start` and the
    frontend with `npm --prefix frontend run dev` in separate terminals. Vite
-   proxies `/backend` to Express. In production, Express serves the built
+   proxies `/api` to Express. In production, Express serves the built
    frontend and Swagger UI from one origin.
 
 ## Apply the database schema
 
-The Neon database already contains data. First create and verify a restorable
-backup and inspect the existing schema. Then from `backend`, run:
+Before changing the database schema, create and verify a restorable backup and
+inspect the existing schema. Then from the repository root, run:
 
 ```powershell
 npm --prefix backend run db:push
@@ -54,14 +54,14 @@ No database schema push or record migration is run automatically.
    ```
 
 3. Set the start command to `npm --prefix backend start` and health check to
-   `/backend/api.php/health`.
+   `/api/health`.
 4. Configure rotated `DATABASE_URL` and `DIRECT_URL`, a strong `APP_SECRET`,
    and `NODE_ENV=production` in the host's private environment settings.
    Configure Cloudinary values there if hosted image storage is needed.
 5. Set `CORS_ORIGIN` only if hosting the frontend on a separate domain. For a
    same-origin deployment, the default relative API URL is sufficient.
 6. After reviewing and safely applying the Prisma schema, verify `/`,
-   `/backend/api.php/health`, and `/documentation/swagger.html`.
+   `/api/health`, and `/documentation/swagger.html`.
 
 The site is served from the service root. Swagger UI is available at
 `https://<your-service-host>/documentation/swagger.html`.

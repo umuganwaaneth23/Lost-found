@@ -1,9 +1,0 @@
-unit: test-data-cleanup
-bindings:
-  - type: convention
-    name: "CLI test-data cleanup script"
-    source_loc: "backend/cleanup_test_data.php:1"
-    target: "Node.js test cleanup command"
-    must_appear_in_target: true
-    notes: "Destructive fixture deletion must only be run against a test database."
-runtime_config: []

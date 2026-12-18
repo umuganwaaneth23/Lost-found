@@ -1,8 +1,7 @@
 # ClaimBack Backend
 
 The backend is a Node.js and Express REST API using Prisma with PostgreSQL.
-Neon is supported. The legacy `/backend/api.php` route remains available for
-compatibility.
+Neon is supported. The API is mounted at `/api`.
 
 ## Structure
 
@@ -36,8 +35,8 @@ Set `DATABASE_URL` to Neon's pooled URL, `DIRECT_URL` to its direct URL, and
 ignored by Git. Never paste database credentials into chat or commit them.
 
 The production-built website is available at `http://localhost:4000`; the API is at
-`http://localhost:4000/backend/api.php`; health is at
-`http://localhost:4000/backend/api.php/health`; Swagger UI is at
+`http://localhost:4000/api`; health is at
+`http://localhost:4000/api/health`; Swagger UI is at
 `http://localhost:4000/documentation/swagger.html`.
 
 For frontend development, run `npm --prefix frontend run dev` in another

@@ -2,8 +2,8 @@
 
 ## Architecture
 The API is a Node.js/Express service. `src/server.js` loads environment
-configuration and starts the HTTP server; `src/app.js` defines the legacy
-`/backend/api.php` routes and middleware. PostgreSQL stores the application
+configuration and starts the HTTP server; `src/app.js` defines the `/api`
+routes and middleware. PostgreSQL stores the application
 records and `pg` handles application queries. A one-time migration script uses
 `mysql2` to read existing MySQL records. Matching, validation, and
 token/password helpers are kept in separate modules. The frontend is served
