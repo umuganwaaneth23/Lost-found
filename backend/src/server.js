@@ -7,7 +7,7 @@ const pool = createPool();
 const app = createApp({
   pool,
   secret: process.env.APP_SECRET,
-  appEnv: process.env.APP_ENV,
+  appEnv: process.env.APP_ENV || process.env.NODE_ENV,
   uploadsDir: process.env.UPLOAD_DIR || path.resolve(__dirname, '..', 'uploads'),
 });
 const port = Number(process.env.PORT || 3000);

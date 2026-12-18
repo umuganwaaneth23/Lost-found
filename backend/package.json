@@ -3,20 +3,20 @@
   "version": "1.0.0",
   "private": true,
   "description": "Node.js API for ClaimBack lost-and-found reporting",
-  "main": "backend/src/server.js",
+  "main": "src/server.js",
   "scripts": {
-    "start": "node backend/src/server.js",
-    "dev": "node --watch backend/src/server.js",
-    "build": "prisma generate && node --check backend/src/config.js && node --check backend/src/server.js && node --check backend/src/app.js && node --check backend/src/auth.js && node --check backend/src/matching.js && node --check backend/src/validation.js && node --check backend/scripts/setup-database.js && node --check backend/scripts/setup-admin.js && node --check backend/scripts/cleanup-test-data.js && node --check backend/scripts/migrate-mysql-to-postgres.js",
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "build": "prisma generate && node --check src/config.js && node --check src/server.js && node --check src/app.js && node --check src/auth.js && node --check src/matching.js && node --check src/validation.js && node --check scripts/setup-database.js && node --check scripts/setup-admin.js && node --check scripts/cleanup-test-data.js && node --check scripts/migrate-mysql-to-postgres.js",
     "test": "node --test",
     "db:init": "prisma db push",
     "db:push": "prisma db push",
     "db:generate": "prisma generate",
     "db:validate": "prisma validate",
     "db:check": "node scripts/setup-database.js",
-    "admin:create": "node backend/scripts/setup-admin.js",
-    "test-data:clean": "node backend/scripts/cleanup-test-data.js",
-    "db:migrate:mysql": "node backend/scripts/migrate-mysql-to-postgres.js"
+    "admin:create": "node scripts/setup-admin.js",
+    "test-data:clean": "node scripts/cleanup-test-data.js",
+    "db:migrate:mysql": "node scripts/migrate-mysql-to-postgres.js"
   },
   "engines": {
     "node": ">=22"
@@ -25,6 +25,7 @@
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "bcryptjs": "^3.0.3",
+    "cloudinary": "^2.12.0",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "multer": "^2.5.0",

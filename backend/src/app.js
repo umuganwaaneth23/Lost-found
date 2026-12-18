@@ -5,6 +5,7 @@ const express = require('express');
 const multer = require('multer');
 const { comparePasswordHash, createToken, hashPassword, verifyToken } = require('./auth');
 const { calculateMatchScore } = require('./matching');
+const { createCloudinaryImageStore } = require('./storage');
 const { isValidEmail, itemFieldsValid, validateRequired } = require('./validation');
 
 const IMAGE_LIMIT = 5 * 1024 * 1024;
@@ -206,7 +207,17 @@ function createApp(options = {}) {
   const tokenSecret = secret || 'change-me';
   const uploadsDir = options.uploadsDir || path.resolve(__dirname, '..', 'uploads');
   const frontendDir = path.resolve(__dirname, '..', '..', 'frontend', 'public');
-  const documentationDir = path.resolve(__dirname, '..', '..', 'documentation');
+  const frontendDistDir = path.resolve(__dirname, '..', '..', 'frontend', 'dist');
+  const documentationDir = path.resolve(__dirname, '..', 'documentation');
+  const cloudinaryStore = options.cloudinaryStore === undefined
+    ? createCloudinaryImageStore(process.env)
+    : options.cloudinaryStore;
+  const allowedOrigins = new Set(
+    String(options.corsOrigin || process.env.CORS_ORIGIN || 'http://localhost:5173,http://localhost:4000')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+  );
   const app = express();
   const api = express.Router();
   const authenticate = createAuthenticationMiddleware(pool, tokenSecret);
@@ -219,10 +230,16 @@ function createApp(options = {}) {
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',
       'Referrer-Policy': 'no-referrer',
-      'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Headers': 'Authorization, Content-Type',
       'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     });
+    const origin = req.get('Origin');
+    if (allowedOrigins.has('*')) {
+      res.set('Access-Control-Allow-Origin', '*');
+    } else if (origin && allowedOrigins.has(origin)) {
+      res.set('Access-Control-Allow-Origin', origin);
+      res.vary('Origin');
+    }
     if (req.method === 'OPTIONS') return res.status(204).end();
     return next();
   });
@@ -244,6 +261,7 @@ function createApp(options = {}) {
       health: `${basePath}/backend/api.php/health`,
     });
   };
+  app.use(express.static(frontendDistDir));
   app.get(['/', '/Lost-found', '/Lost-found/'], rootHandler);
 
   app.use('/documentation', express.static(frontendDir));
@@ -392,22 +410,28 @@ function createApp(options = {}) {
       });
     }
 
-    await fs.mkdir(uploadsDir, { recursive: true });
     const filename = `${crypto.randomBytes(16).toString('hex')}.${extensions[mime]}`;
+    let imagePath;
     try {
-      await fs.writeFile(path.join(uploadsDir, filename), req.file.buffer, { flag: 'wx', mode: 0o640 });
+      if (cloudinaryStore) {
+        imagePath = await cloudinaryStore(req.file.buffer);
+      } else {
+        await fs.mkdir(uploadsDir, { recursive: true });
+        await fs.writeFile(path.join(uploadsDir, filename), req.file.buffer, { flag: 'wx', mode: 0o640 });
+        const appPrefix = req.baseUrl.replace(/\/(?:api\.php|api|index\.php)$/i, '');
+        const backendPrefix = appPrefix.toLowerCase().includes('/backend') ? appPrefix : '/backend';
+        imagePath = `${backendPrefix}/uploads/${filename}`;
+      }
     } catch (error) {
       process.stderr.write(`Image storage failed: ${error.message}\n`);
       return jsonResponse(res, 500, { success: false, message: 'The image could not be stored.' });
     }
     await logActivity(pool, Number(req.user.user_id), 'IMAGE_UPLOADED', 'Uploaded an item image.');
 
-    const appPrefix = req.baseUrl.replace(/\/(?:api\.php|api|index\.php)$/i, '');
-    const backendPrefix = appPrefix.toLowerCase().includes('/backend') ? appPrefix : '/backend';
     return jsonResponse(res, 201, {
       success: true,
       message: 'Image uploaded successfully.',
-      data: { image_path: `${backendPrefix}/uploads/${filename}` },
+      data: { image_path: imagePath },
     });
   }));
 

@@ -4,8 +4,9 @@ services:
     runtime: node
     plan: free
     region: frankfurt
-    buildCommand: npm ci && npm run build
-    startCommand: npm start
+    rootDir: .
+    buildCommand: npm --prefix backend ci && npm --prefix frontend ci && npm --prefix frontend run build && npm --prefix backend run build
+    startCommand: npm --prefix backend start
     healthCheckPath: /backend/api.php/health
     envVars:
       - key: DATABASE_URL
@@ -16,5 +17,9 @@ services:
         generateValue: true
       - key: APP_ENV
         value: production
+      - key: NODE_ENV
+        value: production
+      - key: CORS_ORIGIN
+        sync: false
       - key: REGISTRATION_ENABLED
         value: "false"

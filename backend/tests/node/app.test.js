@@ -66,6 +66,34 @@ test('registration can be held closed while the database is being migrated', asy
   assert.equal((await response.json()).message, 'Registration is temporarily disabled.');
 });
 
+test('CORS only reflects configured frontend origins', async (t) => {
+  const app = createApp({
+    pool: {
+      execute: async () => [[], []],
+      query: async () => [[], []],
+    },
+    secret: 'test-secret',
+    appEnv: 'test',
+    corsOrigin: 'https://app.example',
+  });
+  const server = app.listen(0);
+  await new Promise((resolve) => server.once('listening', resolve));
+  t.after(() => new Promise((resolve, reject) => {
+    server.close((error) => (error ? reject(error) : resolve()));
+  }));
+  const { port } = server.address();
+
+  const allowed = await fetch(`http://127.0.0.1:${port}/backend/api.php/health`, {
+    headers: { Origin: 'https://app.example' },
+  });
+  assert.equal(allowed.headers.get('access-control-allow-origin'), 'https://app.example');
+
+  const denied = await fetch(`http://127.0.0.1:${port}/backend/api.php/health`, {
+    headers: { Origin: 'https://untrusted.example' },
+  });
+  assert.equal(denied.headers.get('access-control-allow-origin'), null);
+});
+
 test('production configuration refuses to start without an application signing secret', () => {
   assert.throws(
     () => createApp({ pool: { execute() {} }, appEnv: 'production' }),
