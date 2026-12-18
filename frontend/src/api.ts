@@ -14,7 +14,14 @@ export class ApiError extends Error {
   }
 }
 
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/$/, "");
+const configuredBase = (import.meta.env.VITE_API_BASE_URL || "/api").trim().replace(/\/+$/, "");
+const apiOrigin = /^https?:\/\//i.test(configuredBase) ? new URL(configuredBase).origin : "";
+const apiBaseUrl = configuredBase === apiOrigin ? `${apiOrigin}/api` : configuredBase;
+export const documentationUrl = `${apiOrigin}/documentation/swagger.html`;
+
+export function imageUrl(path: string): string {
+  return path.startsWith("/api/uploads/") ? apiOrigin + path : path;
+}
 
 export async function apiRequest<T>(
   path: string,
@@ -33,7 +40,9 @@ export async function apiRequest<T>(
     headers,
     body: options.body === undefined ? undefined : JSON.stringify(options.body),
   });
-  const payload = await response.json().catch(() => ({})) as {
+  const payload = await response.json().catch(() => {
+    throw new ApiError("The API did not return JSON. Check the backend URL.", response.status);
+  }) as {
     message?: string;
   };
   if (!response.ok) {

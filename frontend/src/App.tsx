@@ -17,7 +17,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { apiRequest, uploadImage } from "./api";
+import { apiRequest, documentationUrl, imageUrl, uploadImage } from "./api";
 
 type Role = "ADMIN" | "FINDER" | "NORMAL_USER";
 type User = {
@@ -344,7 +344,7 @@ export default function App() {
             <div className="questions-grid"><article><strong>Is ClaimBack free?</strong><p>Yes. Community members can create an account and report items at no cost.</p></article><article><strong>Who can report an item?</strong><p>Anyone with an account can report a lost or found item. Finder accounts may need approval.</p></article><article><strong>How do I know if there’s a match?</strong><p>We’ll notify you when reports look similar so you can review the details.</p></article></div>
           </section>
         </main>
-        <footer className="landing-footer"><a className="brand" href="#home"><span className="brand-mark"><Search size={19} /></span>ClaimBack</a><p>A little help goes a long way.</p><div><a href="#how-it-works">How it works</a><a href="/documentation/swagger.html" target="_blank" rel="noreferrer">API documentation</a></div><span className="copyright">© {new Date().getFullYear()} ClaimBack</span></footer>
+        <footer className="landing-footer"><a className="brand" href="#home"><span className="brand-mark"><Search size={19} /></span>ClaimBack</a><p>A little help goes a long way.</p><div><a href="#how-it-works">How it works</a><a href={documentationUrl} target="_blank" rel="noreferrer">API documentation</a></div><span className="copyright">© {new Date().getFullYear()} ClaimBack</span></footer>
       </div>
     );
   }
@@ -369,7 +369,7 @@ export default function App() {
           <button className={`nav-item ${tab === "notifications" ? "active" : ""}`} onClick={() => setTab("notifications")}><Bell size={18} /><span>Notifications</span>{unread > 0 && <span className="nav-count">{unread}</span>}</button>
         </nav>
         <div className="sidebar-bottom">
-          <a className="api-link" href="/documentation/swagger.html" target="_blank" rel="noreferrer"><Shield size={16} /> API documentation <ArrowUpRight size={14} /></a>
+          <a className="api-link" href={documentationUrl} target="_blank" rel="noreferrer"><Shield size={16} /> API documentation <ArrowUpRight size={14} /></a>
           <div className="user-chip"><div className="avatar">{session.user.full_name.slice(0, 1).toUpperCase()}</div><div className="user-meta"><strong>{session.user.full_name}</strong><span>{session.user.role.replace("_", " ").toLowerCase()}</span></div><button className="icon-button" aria-label="Sign out" onClick={signOut}><LogOut size={17} /></button></div>
         </div>
       </aside>
@@ -441,7 +441,7 @@ function ReviewPage({ pending, items, matches, busy, onAction }: { pending: User
 }
 
 function ItemList({ items }: { items: Item[] }) {
-  return <div className="item-list">{items.map((item) => <article className="item-row" key={item.item_id}><div className="item-thumb">{item.image_path ? <img src={item.image_path} alt="" /> : <Package size={20} />}</div><div className="item-copy"><strong>{item.item_name}</strong><span>{item.category} <span className="separator">·</span> <MapPin size={13} />{item.location}</span></div><span className={`table-status ${item.status.toLowerCase()}`}>{item.status.toLowerCase()}</span></article>)}</div>;
+  return <div className="item-list">{items.map((item) => <article className="item-row" key={item.item_id}><div className="item-thumb">{item.image_path ? <img src={imageUrl(item.image_path)} alt="" /> : <Package size={20} />}</div><div className="item-copy"><strong>{item.item_name}</strong><span>{item.category} <span className="separator">·</span> <MapPin size={13} />{item.location}</span></div><span className={`table-status ${item.status.toLowerCase()}`}>{item.status.toLowerCase()}</span></article>)}</div>;
 }
 
 function StatCard({ label, value, icon }: { label: string; value: number; icon: React.ReactNode }) {

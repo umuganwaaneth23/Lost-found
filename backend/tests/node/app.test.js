@@ -26,6 +26,8 @@ test('Swagger and the API index point to the working health endpoint', async (t)
   const { port } = server.address();
 
   const origin = `http://127.0.0.1:${port}`;
+  const root = await fetch(origin);
+  assert.equal(await root.text(), '===BACKEND IS RUNNING======');
   const index = await (await fetch(`${origin}/api`)).json();
   assert.equal(index.api_base, '/api');
   assert.equal(index.documentation, '/documentation/swagger.html');
@@ -33,6 +35,11 @@ test('Swagger and the API index point to the working health endpoint', async (t)
   assert.equal(swaggerResponse.status, 200);
   const swagger = await swaggerResponse.text();
   assert.match(swagger, /SwaggerUIBundle/);
+  for (const asset of ['swagger-ui.css', 'swagger-ui-bundle.js']) {
+    const assetResponse = await fetch(new URL(`./vendor/${asset}`, swaggerResponse.url));
+    assert.equal(assetResponse.status, 200);
+    await assetResponse.body.cancel();
+  }
   const specPath = swagger.match(/url:\s*['"]([^'"]+openapi\.json)['"]/)[1];
   const openApiResponse = await fetch(new URL(specPath, swaggerResponse.url));
   assert.equal(openApiResponse.status, 200);

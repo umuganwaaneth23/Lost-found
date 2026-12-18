@@ -4,6 +4,24 @@ import { apiRequest } from "./api";
 describe("API client", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("uses the configured backend for API calls, documentation and uploads", async () => {
+    vi.stubEnv("VITE_API_BASE_URL", "https://api.example.com/api/");
+    const client = await import("./api");
+    const mock = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ success: true }));
+    await client.apiRequest("/health");
+    expect(mock).toHaveBeenCalledWith("https://api.example.com/api/health", expect.anything());
+    expect(client.documentationUrl).toBe("https://api.example.com/documentation/swagger.html");
+    expect(client.imageUrl("/api/uploads/item.png")).toBe("https://api.example.com/api/uploads/item.png");
+    expect(client.imageUrl("https://cdn.example.com/image.png")).toBe("https://cdn.example.com/image.png");
+  });
+
+  it("rejects HTML returned by a frontend fallback", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("<!doctype html>"));
+    await expect(apiRequest("/auth/login")).rejects.toThrow("The API did not return JSON");
   });
 
   it("sends bearer auth and JSON bodies to the Express API", async () => {
