@@ -4,3 +4,5 @@
 npm-debug.log*
 /uploads/*
 !/uploads/.gitkeep
+/.vercel/
+/public/documentation/vendor/

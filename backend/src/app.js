@@ -206,9 +206,7 @@ function createApp(options = {}) {
   }
   const tokenSecret = secret || 'change-me';
   const uploadsDir = options.uploadsDir || path.resolve(__dirname, '..', 'uploads');
-  const frontendDir = path.resolve(__dirname, '..', '..', 'frontend', 'public');
-  const frontendDistDir = path.resolve(__dirname, '..', '..', 'frontend', 'dist');
-  const documentationDir = path.resolve(__dirname, '..', 'documentation');
+  const publicDir = path.resolve(__dirname, '..', 'public');
   const cloudinaryStore = options.cloudinaryStore === undefined
     ? createCloudinaryImageStore(process.env)
     : options.cloudinaryStore;
@@ -252,8 +250,10 @@ function createApp(options = {}) {
     return next(error);
   });
 
-  app.use(express.static(frontendDistDir));
-  app.get(['/', '/api'], (req, res) => res.json({
+  app.get('/', (req, res) => res.type('text').send('===BACKEND IS RUNNING======'));
+  app.get(['/swagger', '/documentation'], (req, res) => res.redirect('/documentation/swagger.html'));
+  app.use(express.static(publicDir));
+  app.get('/api', (req, res) => res.json({
     success: true,
     service: 'ClaimBack Lost and Found API',
     api_base: '/api',
@@ -261,8 +261,6 @@ function createApp(options = {}) {
     documentation: '/documentation/swagger.html',
   }));
 
-  app.use('/documentation', express.static(frontendDir));
-  app.use('/documentation', express.static(documentationDir));
   app.use('/api/uploads', express.static(uploadsDir));
 
   api.get('/health', asyncHandler(async (req, res) => {
@@ -409,6 +407,11 @@ function createApp(options = {}) {
     try {
       if (cloudinaryStore) {
         imagePath = await cloudinaryStore(req.file.buffer);
+      } else if (process.env.VERCEL) {
+        return jsonResponse(res, 503, {
+          success: false,
+          message: 'Photo uploads are unavailable. You can submit the report without a photo.',
+        });
       } else {
         await fs.mkdir(uploadsDir, { recursive: true });
         await fs.writeFile(path.join(uploadsDir, filename), req.file.buffer, { flag: 'wx', mode: 0o640 });
