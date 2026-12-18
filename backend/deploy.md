@@ -2,7 +2,7 @@
 
 ClaimBack uses an Express API, a separate Vite frontend, and a PostgreSQL
 database hosted by Neon. Deploy both app folders to a Node.js host with Node 22
-or later. This project does not require Docker or a platform-specific manifest.
+or later. This project does not require a platform-specific deployment manifest.
 
 > **Credential warning:** A Neon password has been pasted into chat. Rotate it
 > before use. Store the new pooled and direct URLs only in `backend/.env` and
