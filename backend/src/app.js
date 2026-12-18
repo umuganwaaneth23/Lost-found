@@ -191,25 +191,8 @@ function createItemHandlers(pool) {
   return { createReport, itemByOwner };
 }
 
-function createApp(options = {}) {
-  const pool = options.pool;
-  if (!pool || typeof pool.execute !== 'function') {
-    throw new TypeError('createApp requires a database adapter with an execute method.');
-  }
-  const appEnv = options.appEnv || process.env.APP_ENV || 'local';
-  const registrationEnabled = options.registrationEnabled === undefined
-    ? process.env.REGISTRATION_ENABLED !== 'false'
-    : options.registrationEnabled;
-  const secret = options.secret || process.env.APP_SECRET;
-  if (!secret && appEnv === 'production') {
-    throw new Error('APP_SECRET must be set when APP_ENV is production.');
-  }
-  const tokenSecret = secret || 'change-me';
-  const uploadsDir = options.uploadsDir || path.resolve(__dirname, '..', 'uploads');
+function createBaseApp(options = {}) {
   const publicDir = path.resolve(__dirname, '..', 'public');
-  const cloudinaryStore = options.cloudinaryStore === undefined
-    ? createCloudinaryImageStore(process.env)
-    : options.cloudinaryStore;
   const allowedOrigins = new Set(
     String(options.corsOrigin || process.env.CORS_ORIGIN || 'http://localhost:5173,http://localhost:4000')
       .split(',')
@@ -217,10 +200,6 @@ function createApp(options = {}) {
       .filter(Boolean),
   );
   const app = express();
-  const api = express.Router();
-  const authenticate = createAuthenticationMiddleware(pool, tokenSecret);
-  const { createReport, itemByOwner } = createItemHandlers(pool);
-  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: IMAGE_LIMIT } });
 
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -260,6 +239,32 @@ function createApp(options = {}) {
     health: '/api/health',
     documentation: '/documentation/swagger.html',
   }));
+  return app;
+}
+
+function createApp(options = {}) {
+  const pool = options.pool;
+  if (!pool || typeof pool.execute !== 'function') {
+    throw new TypeError('createApp requires a database adapter with an execute method.');
+  }
+  const appEnv = options.appEnv || process.env.APP_ENV || 'local';
+  const registrationEnabled = options.registrationEnabled === undefined
+    ? process.env.REGISTRATION_ENABLED !== 'false'
+    : options.registrationEnabled;
+  const secret = options.secret || process.env.APP_SECRET;
+  if (!secret && appEnv === 'production') {
+    throw new Error('APP_SECRET must be set when APP_ENV is production.');
+  }
+  const tokenSecret = secret || 'change-me';
+  const uploadsDir = options.uploadsDir || path.resolve(__dirname, '..', 'uploads');
+  const cloudinaryStore = options.cloudinaryStore === undefined
+    ? createCloudinaryImageStore(process.env)
+    : options.cloudinaryStore;
+  const app = createBaseApp(options);
+  const api = express.Router();
+  const authenticate = createAuthenticationMiddleware(pool, tokenSecret);
+  const { createReport, itemByOwner } = createItemHandlers(pool);
+  const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: IMAGE_LIMIT } });
 
   app.use('/api/uploads', express.static(uploadsDir));
 
@@ -771,4 +776,4 @@ function createApp(options = {}) {
   return app;
 }
 
-module.exports = { createApp, createPossibleMatches, detectImageMime };
+module.exports = { createApp, createBaseApp, createPossibleMatches, detectImageMime };

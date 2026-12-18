@@ -130,6 +130,29 @@ test('production configuration refuses to start without an application signing s
   );
 });
 
+test('Vercel keeps the banner available but blocks API access when secrets are missing', async (t) => {
+  const saved = { ...process.env };
+  delete process.env.DATABASE_URL;
+  delete process.env.APP_SECRET;
+  const entry = require.resolve('../../api/index.js');
+  t.after(() => {
+    delete require.cache[entry];
+    for (const key of ['DATABASE_URL', 'APP_SECRET']) {
+      if (saved[key] !== undefined) process.env[key] = saved[key];
+    }
+  });
+  const server = require(entry).listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  t.after(() => new Promise((resolve) => server.close(resolve)));
+  const origin = `http://127.0.0.1:${server.address().port}`;
+  assert.equal(await (await fetch(`${origin}/backend`)).text(), '===BACKEND IS RUNNING======');
+  for (const path of ['/api/health', '/api/auth/profile']) {
+    const response = await fetch(origin + path);
+    assert.equal(response.status, 503);
+    assert.deepEqual((await response.json()).missing, ['DATABASE_URL', 'APP_SECRET']);
+  }
+});
+
 test('PostgreSQL TLS verifies certificates and accepts a provider CA', () => {
   assert.equal(createPostgresSslOptions({ PG_SSL: 'false' }), undefined);
   assert.deepEqual(createPostgresSslOptions({
