@@ -11,15 +11,16 @@ Neon is supported. The API is mounted at `/api`.
 - `scripts/` — database, administrator, cleanup, and MySQL import commands.
 - `tests/` — Node.js API tests, Swagger smoke test, and Postman collection.
 - `documentation/` — API and system documentation.
-- `uploads/` — local uploads; production should use persistent/object storage.
-- `../frontend/public/` — Swagger UI and OpenAPI specification served by Express.
+- `uploads/` — local uploads. Vercel uses Cloudinary for images.
+- `public/documentation/` — Swagger UI and the OpenAPI specification.
+- `api/index.js` — the Express entry point for Vercel.
 
 ## Local setup
 
 From the repository root:
 
 ```powershell
-Copy-Item backend\.env.example backend\.env
+if (-not (Test-Path backend\.env)) { Copy-Item backend\.env.example backend\.env }
 npm --prefix backend ci
 npm --prefix frontend ci
 npm --prefix backend run db:validate
@@ -34,10 +35,10 @@ Set `DATABASE_URL` to Neon's pooled URL, `DIRECT_URL` to its direct URL, and
 `APP_SECRET` to a private random value in `backend/.env`. The actual `.env` is
 ignored by Git. Never paste database credentials into chat or commit them.
 
-The production-built website is available at `http://localhost:4000`; the API is at
-`http://localhost:4000/api`; health is at
-`http://localhost:4000/api/health`; Swagger UI is at
-`http://localhost:4000/documentation/swagger.html`.
+Open [Swagger UI](http://localhost:4000/documentation/swagger.html) and execute
+`GET /health` to verify the database connection. The [backend root](http://localhost:4000)
+shows `===BACKEND IS RUNNING======`. The [API index](http://localhost:4000/api)
+lists the health and documentation paths.
 
 For frontend development, run `npm --prefix frontend run dev` in another
 terminal and open `http://localhost:5173`.
@@ -47,4 +48,4 @@ Prisma changes. The command modifies database schema and is not run at startup.
 
 ## Deploy
 
-See [`deploy.md`](./deploy.md) for provider-neutral Node.js deployment steps.
+See [deploy.md](./deploy.md) for Vercel and Node.js deployment steps.

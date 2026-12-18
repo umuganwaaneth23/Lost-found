@@ -250,7 +250,7 @@ function createApp(options = {}) {
     return next(error);
   });
 
-  app.get('/', (req, res) => res.type('text').send('===BACKEND IS RUNNING======'));
+  app.get(['/', '/backend'], (req, res) => res.type('text').send('===BACKEND IS RUNNING======'));
   app.get(['/swagger', '/documentation'], (req, res) => res.redirect('/documentation/swagger.html'));
   app.use(express.static(publicDir));
   app.get('/api', (req, res) => res.json({

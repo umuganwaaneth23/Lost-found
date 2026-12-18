@@ -6,9 +6,10 @@ configuration and starts the HTTP server; `src/app.js` defines the `/api`
 routes and middleware. PostgreSQL stores the application
 records and `pg` handles application queries. A one-time migration script uses
 `mysql2` to read existing MySQL records. Matching, validation, and
-token/password helpers are kept in separate modules. The frontend is served
-separately during development and from Express after production builds. Neon
-hosts PostgreSQL; Cloudinary can store uploaded images.
+token/password helpers are kept in separate modules. Vite proxies API and
+documentation requests during development. Vercel serves the React build and
+Swagger assets alongside the Express function. Neon hosts PostgreSQL and
+Cloudinary can store uploaded images.
 
 ## Security
 - Passwords use bcrypt hashes and retain compatibility with existing `$2y$`

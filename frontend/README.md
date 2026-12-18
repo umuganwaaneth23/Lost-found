@@ -1,8 +1,11 @@
 # Frontend
 
-The current frontend is the interactive Swagger UI for the Express API.
-`public/swagger.html` provides its styled entry page and `public/openapi.json`
-defines the API operations and request examples.
+ClaimBack uses React and Vite. Start Express on port 4000 with
+`npm --prefix backend start` and Vite with `npm --prefix frontend run dev`
+from the repository root. Open [the app](http://localhost:5173) or
+[Swagger UI](http://localhost:5173/documentation/swagger.html).
 
-The frontend is served by the backend at `/documentation/swagger.html`. The
-Swagger UI bundle and stylesheet are loaded from the Swagger UI CDN.
+The default `VITE_API_BASE_URL=/api` works with Vite's proxy and the combined
+Vercel deployment. A separate backend can be selected by setting this value
+to its HTTPS URL ending in `/api` before building. The Swagger links use that
+backend's origin. See [deployment steps](../backend/deploy.md).

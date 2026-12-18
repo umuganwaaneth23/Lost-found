@@ -2,17 +2,12 @@
 
 ## Swagger UI
 
-Open:
+Open [Swagger UI](http://localhost:4000/documentation/swagger.html) or download
+the [OpenAPI JSON](http://localhost:4000/documentation/openapi.json).
+The local API base URL is `http://localhost:4000/api`.
 
-`http://localhost:3000/documentation/swagger.html`
-
-OpenAPI JSON:
-
-`http://localhost:3000/documentation/openapi.json`
-
-Local API base URL: `http://localhost:4000/api`
-
-Protected endpoints require `Authorization: Bearer <token>`. In Swagger UI's **Authorize** dialog, paste the token only; Swagger adds the `Bearer` prefix automatically.
+Protected endpoints require `Authorization: Bearer <token>`. Paste the token
+in Swagger UI's **Authorize** dialog. Swagger adds the `Bearer` prefix automatically.
 
 | Method | Endpoint | Role | Purpose |
 |---|---|---|---|

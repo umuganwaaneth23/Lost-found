@@ -5,11 +5,11 @@ describe("API client", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
-    vi.resetModules();
   });
 
   it("uses the configured backend for API calls, documentation and uploads", async () => {
     vi.stubEnv("VITE_API_BASE_URL", "https://api.example.com/api/");
+    vi.resetModules();
     const client = await import("./api");
     const mock = vi.spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ success: true }));
     await client.apiRequest("/health");
