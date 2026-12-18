@@ -1,6 +1,6 @@
 {
   "info":{"name":"ClaimBack API Tests","schema":"https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
-  "variable":[{"key":"baseUrl","value":"http://localhost/Lost-found/backend/api.php"},{"key":"adminToken","value":""},{"key":"finderToken","value":""},{"key":"normalToken","value":""},{"key":"finderId","value":""},{"key":"matchId","value":""}],
+  "variable":[{"key":"baseUrl","value":"http://localhost:4000/api"},{"key":"adminToken","value":""},{"key":"finderToken","value":""},{"key":"normalToken","value":""},{"key":"finderId","value":""},{"key":"matchId","value":""}],
   "item":[
     {"name":"Health","request":{"method":"GET","url":"{{baseUrl}}/health"}},
     {"name":"Register Finder","request":{"method":"POST","header":[{"key":"Content-Type","value":"application/json"}],"body":{"mode":"raw","raw":"{\"full_name\":\"Daniel Nsengiyumva\",\"email\":\"finder@example.com\",\"phone\":\"0780000000\",\"password\":\"TestPass123\",\"role\":\"FINDER\"}"},"url":"{{baseUrl}}/auth/register"}},

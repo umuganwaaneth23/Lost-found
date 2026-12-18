@@ -7,8 +7,8 @@
   },
   "servers": [
     {
-      "url": "../backend/api.php",
-      "description": "API endpoint relative to the application root"
+      "url": "/api",
+      "description": "ClaimBack Express API"
     }
   ],
   "tags": [

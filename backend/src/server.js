@@ -10,7 +10,7 @@ const app = createApp({
   appEnv: process.env.APP_ENV || process.env.NODE_ENV,
   uploadsDir: process.env.UPLOAD_DIR || path.resolve(__dirname, '..', 'uploads'),
 });
-const port = Number(process.env.PORT || 3000);
+const port = Number(process.env.PORT || 4000);
 
 async function start() {
   await checkDatabaseConnection(pool);

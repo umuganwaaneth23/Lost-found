@@ -64,7 +64,7 @@ function parseDate(value) {
   return date.getTime();
 }
 
-function phpRound(value, precision) {
+function roundHalfAwayFromZero(value, precision) {
   const factor = 10 ** precision;
   const scaled = value * factor;
   return Math.sign(scaled) * Math.floor(Math.abs(scaled) + 0.5 + Number.EPSILON) / factor;
@@ -79,7 +79,7 @@ function calculateMatchScore(lost, found) {
   const days = Math.abs((parseDate(lost.item_date) - parseDate(found.item_date)) / 86400000);
   const date = days <= 7 ? 100 - days * 10 : 0;
 
-  return phpRound(category * 0.25 + name * 0.25 + description * 0.25 + location * 0.15 + date * 0.10, 2);
+  return roundHalfAwayFromZero(category * 0.25 + name * 0.25 + description * 0.25 + location * 0.15 + date * 0.10, 2);
 }
 
 module.exports = { calculateMatchScore, similarTextScore };

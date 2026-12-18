@@ -17,6 +17,10 @@ function createPostgresPoolConfig(env = process.env) {
     const url = new URL(connectionString);
     enableChannelBinding = url.searchParams.get('channel_binding') === 'require';
     url.searchParams.delete('channel_binding');
+    // Let the explicit TLS settings below control verification and the trusted CA.
+    if (env.PG_SSL === 'true' && url.searchParams.get('sslmode') === 'require') {
+      url.searchParams.delete('sslmode');
+    }
     connectionString = url.toString();
   }
 
@@ -74,7 +78,7 @@ function createPrismaAdapter(prisma) {
       return [await queryRows(sql, parameters), []];
     },
     async execute(sql, parameters = []) {
-      if (/\bRETURNING\b/i.test(sql)) {
+      if (/^\s*SELECT\b|\bRETURNING\b/i.test(sql)) {
         const rows = await queryRows(sql, parameters);
         return [rows, { affectedRows: rows.length }];
       }

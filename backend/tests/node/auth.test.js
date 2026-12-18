@@ -17,8 +17,8 @@ test('custom token claims and signature round-trip with the configured secret', 
 });
 
 test('password verification accepts existing bcrypt $2y$ hashes', async () => {
-  const phpHash = '$2y$04$4XdnoBs/ksMHD5gDh8jsmOPPBJyuu/7JtiJgfzoUlKACoxtlF3Fk6';
+  const bcryptHash = '$2y$04$4XdnoBs/ksMHD5gDh8jsmOPPBJyuu/7JtiJgfzoUlKACoxtlF3Fk6';
 
-  assert.equal(await comparePasswordHash('password', phpHash), true);
-  assert.equal(await comparePasswordHash('not-the-password', phpHash), false);
+  assert.equal(await comparePasswordHash('password', bcryptHash), true);
+  assert.equal(await comparePasswordHash('not-the-password', bcryptHash), false);
 });

@@ -1,5 +1,5 @@
 param(
-    [string]$BaseUrl = 'http://127.0.0.1:8080/backend/api.php',
+    [string]$BaseUrl = 'http://127.0.0.1:4000/api',
     [string]$AdminEmail = $env:ADMIN_EMAIL,
     [string]$AdminPassword = $env:ADMIN_PASSWORD
 )

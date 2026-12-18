@@ -9,7 +9,7 @@ const {
   postgresPlaceholders,
 } = require('../../src/db');
 
-test('API health route is wired under the legacy API prefix', async (t) => {
+test('Swagger and the API index point to the working health endpoint', async (t) => {
   const app = createApp({
     pool: {
       execute: async () => [[], []],
@@ -25,17 +25,26 @@ test('API health route is wired under the legacy API prefix', async (t) => {
   }));
   const { port } = server.address();
 
-  const response = await fetch(`http://127.0.0.1:${port}/backend/api.php/health`);
-  assert.equal(response.status, 200);
-  assert.equal((await response.json()).status, 'operational');
-
-  const swaggerResponse = await fetch(`http://127.0.0.1:${port}/documentation/swagger.html`);
+  const origin = `http://127.0.0.1:${port}`;
+  const index = await (await fetch(`${origin}/api`)).json();
+  assert.equal(index.api_base, '/api');
+  assert.equal(index.documentation, '/documentation/swagger.html');
+  const swaggerResponse = await fetch(new URL(index.documentation, origin));
   assert.equal(swaggerResponse.status, 200);
-  assert.match(await swaggerResponse.text(), /openapi\.json/);
-  const openApiResponse = await fetch(`http://127.0.0.1:${port}/documentation/openapi.json`);
+  const swagger = await swaggerResponse.text();
+  assert.match(swagger, /SwaggerUIBundle/);
+  const specPath = swagger.match(/url:\s*['"]([^'"]+openapi\.json)['"]/)[1];
+  const openApiResponse = await fetch(new URL(specPath, swaggerResponse.url));
   assert.equal(openApiResponse.status, 200);
   const openApi = await openApiResponse.json();
-  assert.ok(openApi.paths['/auth/login']);
+  assert.equal(openApi.servers[0].url, index.api_base);
+  assert.ok(openApi.paths['/auth/login'].post);
+  assert.ok(openApi.paths['/health'].get);
+  const health = new URL(`${openApi.servers[0].url}/health`, openApiResponse.url);
+  assert.equal(health.pathname, index.health);
+  const response = await fetch(health);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).status, 'operational');
 });
 
 test('registration can be held closed while the database is being migrated', async (t) => {
@@ -57,7 +66,7 @@ test('registration can be held closed while the database is being migrated', asy
   }));
   const { port } = server.address();
 
-  const response = await fetch(`http://127.0.0.1:${port}/backend/api.php/auth/register`, {
+  const response = await fetch(`http://127.0.0.1:${port}/api/auth/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({}),
@@ -83,12 +92,25 @@ test('CORS only reflects configured frontend origins', async (t) => {
   }));
   const { port } = server.address();
 
-  const allowed = await fetch(`http://127.0.0.1:${port}/backend/api.php/health`, {
+  const allowed = await fetch(`http://127.0.0.1:${port}/api/health`, {
     headers: { Origin: 'https://app.example' },
   });
   assert.equal(allowed.headers.get('access-control-allow-origin'), 'https://app.example');
 
-  const denied = await fetch(`http://127.0.0.1:${port}/backend/api.php/health`, {
+  const preflight = await fetch(`http://127.0.0.1:${port}/api/auth/profile`, {
+    method: 'OPTIONS',
+    headers: {
+      Origin: 'https://app.example',
+      'Access-Control-Request-Method': 'PUT',
+      'Access-Control-Request-Headers': 'authorization,content-type',
+    },
+  });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), 'https://app.example');
+  assert.match(preflight.headers.get('access-control-allow-methods'), /PUT/);
+  assert.match(preflight.headers.get('access-control-allow-headers'), /Authorization, Content-Type/i);
+
+  const denied = await fetch(`http://127.0.0.1:${port}/api/health`, {
     headers: { Origin: 'https://untrusted.example' },
   });
   assert.equal(denied.headers.get('access-control-allow-origin'), null);
@@ -151,6 +173,25 @@ test('Prisma adapter preserves query results and normalizes PostgreSQL values', 
   });
 });
 
+test('execute returns rows for login lookups and counts for writes', async () => {
+  const adapter = createPrismaAdapter({
+    async $queryRawUnsafe(sql, email) {
+      assert.equal(sql, 'SELECT user_id FROM users WHERE email = $1');
+      assert.equal(email, 'tester@example.com');
+      return [{ user_id: 17n }];
+    },
+    async $executeRawUnsafe(sql, id) {
+      assert.equal(sql, 'UPDATE users SET updated_at = NOW() WHERE user_id = $1');
+      assert.equal(id, 17);
+      return 1;
+    },
+  });
+  const [users] = await adapter.execute('SELECT user_id FROM users WHERE email = ?', ['tester@example.com']);
+  assert.deepEqual(users, [{ user_id: 17 }]);
+  const [, result] = await adapter.execute('UPDATE users SET updated_at = NOW() WHERE user_id = ?', [17]);
+  assert.equal(result.affectedRows, 1);
+});
+
 test('database startup check verifies every required application table', async () => {
   const calls = [];
   const prisma = {
@@ -176,8 +217,11 @@ test('database startup check verifies every required application table', async (
 test('Neon connection strings enable channel binding in node-postgres', () => {
   const config = createPostgresPoolConfig({
     DATABASE_URL: 'postgresql://user:pass@example.neon.tech/db?sslmode=require&channel_binding=require',
+    PG_SSL: 'true',
   });
 
   assert.equal(config.enableChannelBinding, true);
+  assert.equal(config.ssl.rejectUnauthorized, true);
+  assert.equal(new URL(config.connectionString).searchParams.has('sslmode'), false);
   assert.equal(new URL(config.connectionString).searchParams.has('channel_binding'), false);
 });

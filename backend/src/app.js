@@ -252,24 +252,18 @@ function createApp(options = {}) {
     return next(error);
   });
 
-  const rootHandler = (req, res) => {
-    const basePath = req.path.toLowerCase().startsWith('/lost-found') ? '/Lost-found' : '';
-    return res.json({
-      success: true,
-      service: 'ClaimBack Lost and Found API',
-      api_base: `${basePath}/backend/api.php`,
-      health: `${basePath}/backend/api.php/health`,
-    });
-  };
   app.use(express.static(frontendDistDir));
-  app.get(['/', '/Lost-found', '/Lost-found/'], rootHandler);
+  app.get(['/', '/api'], (req, res) => res.json({
+    success: true,
+    service: 'ClaimBack Lost and Found API',
+    api_base: '/api',
+    health: '/api/health',
+    documentation: '/documentation/swagger.html',
+  }));
 
   app.use('/documentation', express.static(frontendDir));
   app.use('/documentation', express.static(documentationDir));
-  app.use('/Lost-found/documentation', express.static(frontendDir));
-  app.use('/Lost-found/documentation', express.static(documentationDir));
-  app.use('/backend/uploads', express.static(uploadsDir));
-  app.use('/Lost-found/backend/uploads', express.static(uploadsDir));
+  app.use('/api/uploads', express.static(uploadsDir));
 
   api.get('/health', asyncHandler(async (req, res) => {
     await pool.query('SELECT 1');
@@ -418,9 +412,7 @@ function createApp(options = {}) {
       } else {
         await fs.mkdir(uploadsDir, { recursive: true });
         await fs.writeFile(path.join(uploadsDir, filename), req.file.buffer, { flag: 'wx', mode: 0o640 });
-        const appPrefix = req.baseUrl.replace(/\/(?:api\.php|api|index\.php)$/i, '');
-        const backendPrefix = appPrefix.toLowerCase().includes('/backend') ? appPrefix : '/backend';
-        imagePath = `${backendPrefix}/uploads/${filename}`;
+        imagePath = `/api/uploads/${filename}`;
       }
     } catch (error) {
       process.stderr.write(`Image storage failed: ${error.message}\n`);
@@ -753,18 +745,7 @@ function createApp(options = {}) {
   }));
   api.use((req, res) => apiNotFound(res));
 
-  const apiPrefixes = [
-    '/Lost-found/backend/api.php',
-    '/Lost-found/backend/index.php',
-    '/Lost-found/backend/api',
-    '/Lost-found/backend',
-    '/backend/api.php',
-    '/backend/index.php',
-    '/backend/api',
-    '/backend',
-    '/api',
-  ];
-  for (const prefix of apiPrefixes) app.use(prefix, api);
+  app.use('/api', api);
 
   app.use((req, res) => res.status(404).json({ success: false, message: 'Not found.' }));
   app.use((error, req, res, next) => {

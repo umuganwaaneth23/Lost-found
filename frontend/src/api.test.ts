@@ -20,7 +20,7 @@ describe("API client", () => {
       body: { full_name: "Test User" },
     })).resolves.toEqual({ success: true, data: { user_id: 7 } });
 
-    expect(fetchMock).toHaveBeenCalledWith("/backend/api.php/auth/profile", expect.objectContaining({
+    expect(fetchMock).toHaveBeenCalledWith("/api/auth/profile", expect.objectContaining({
       method: "PUT",
       headers: expect.any(Headers),
       body: JSON.stringify({ full_name: "Test User" }),

@@ -6,7 +6,8 @@ export default defineConfig({
   server: {
     host: "0.0.0.0",
     proxy: {
-      "/backend": "http://127.0.0.1:4000",
+      "/api": "http://127.0.0.1:4000",
+      "/documentation": "http://127.0.0.1:4000",
     },
   },
 });
